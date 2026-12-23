@@ -1,0 +1,4 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://build/594D11/verificacao_2212/encadear_muse.gd" id="1"]
+[node name="EncadearMuse" type="Node"]
+script=ExtResource("1")

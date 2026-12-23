@@ -1,0 +1,51 @@
+# Importações e dados locais do Godot
+.godot/
+.import/
+.mono/
+export_credentials.cfg
+*.translation
+
+# Exportações e cenas de teste mantidas como fontes
+/build/*
+!/build/.gdignore
+!/build/594D11/
+/build/594D11/*
+!/build/594D11/qa/
+!/build/594D11/verificacao_2212/
+/build/594D11/qa/*
+!/build/594D11/qa/*.gd
+!/build/594D11/qa/*.tscn
+/build/594D11/verificacao_2212/*
+!/build/594D11/verificacao_2212/*.gd
+!/build/594D11/verificacao_2212/*.tscn
+*.exe
+*.pck
+*.apk
+*.aab
+*.avi
+
+# Saídas de testes e perfis
+/all
+/.gitignore523
+*.log
+*.tmp
+*.bak
+*.corrupt-*
+save.json
+settings.json
+__pycache__/
+*.pyc
+/tools/shots/
+
+# Credenciais e configuração pessoal
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+.DS_Store
+Thumbs.db

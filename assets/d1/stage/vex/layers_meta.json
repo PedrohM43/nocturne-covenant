@@ -1,0 +1,902 @@
+{
+  "character": "vex",
+  "canvas_px": [
+    1024,
+    1536
+  ],
+  "anatomical_convention": "viewer-left = _dir (right), viewer-right = _esq (left) for 3/4 right-facing",
+  "recomposition_mae_all": 0.0,
+  "recomposition_mae_fg": 0.00102,
+  "recomposition_max_diff": 0,
+  "layer_count": 30,
+  "layers": [
+    {
+      "file": "00_capa_tras.png",
+      "layer_name": "capa_tras",
+      "z_order": 0,
+      "parent": "tronco",
+      "dimensions_px": [
+        763,
+        1162
+      ],
+      "offset_px": [
+        81,
+        165
+      ],
+      "pivot_canvas_px": [
+        480,
+        720
+      ],
+      "pivot_local_px": [
+        399,
+        555
+      ],
+      "source_mode": "accessory",
+      "primary_px": 49326,
+      "reconstructed_px": 1259,
+      "pivot_parent_local_px": [
+        -72,
+        40
+      ]
+    },
+    {
+      "file": "01_cabelo_traseiro.png",
+      "layer_name": "cabelo_traseiro",
+      "z_order": 1,
+      "parent": "cabeca",
+      "dimensions_px": [
+        155,
+        41
+      ],
+      "offset_px": [
+        515,
+        173
+      ],
+      "pivot_canvas_px": [
+        590,
+        285
+      ],
+      "pivot_local_px": [
+        75,
+        112
+      ],
+      "source_mode": "master",
+      "primary_px": 2297,
+      "reconstructed_px": 338,
+      "pivot_parent_local_px": [
+        0,
+        -100
+      ]
+    },
+    {
+      "file": "02_pontas_cabelo.png",
+      "layer_name": "pontas_cabelo",
+      "z_order": 2,
+      "parent": "cabelo_traseiro",
+      "dimensions_px": [
+        194,
+        69
+      ],
+      "offset_px": [
+        477,
+        353
+      ],
+      "pivot_canvas_px": [
+        590,
+        365
+      ],
+      "pivot_local_px": [
+        113,
+        12
+      ],
+      "source_mode": "master",
+      "primary_px": 702,
+      "reconstructed_px": 331,
+      "pivot_parent_local_px": [
+        0,
+        80
+      ]
+    },
+    {
+      "file": "03_mechas_moveis_dir.png",
+      "layer_name": "mechas_moveis_dir",
+      "z_order": 3,
+      "parent": "cabeca",
+      "dimensions_px": [
+        254,
+        286
+      ],
+      "offset_px": [
+        285,
+        159
+      ],
+      "pivot_canvas_px": [
+        495,
+        225
+      ],
+      "pivot_local_px": [
+        210,
+        66
+      ],
+      "source_mode": "master",
+      "primary_px": 24245,
+      "reconstructed_px": 227,
+      "pivot_parent_local_px": [
+        -95,
+        -160
+      ]
+    },
+    {
+      "file": "04_mechas_moveis_esq.png",
+      "layer_name": "mechas_moveis_esq",
+      "z_order": 4,
+      "parent": "cabeca",
+      "dimensions_px": [
+        171,
+        318
+      ],
+      "offset_px": [
+        653,
+        187
+      ],
+      "pivot_canvas_px": [
+        662,
+        245
+      ],
+      "pivot_local_px": [
+        9,
+        58
+      ],
+      "source_mode": "master",
+      "primary_px": 16365,
+      "reconstructed_px": 935,
+      "pivot_parent_local_px": [
+        72,
+        -140
+      ]
+    },
+    {
+      "file": "05_ombro_esq.png",
+      "layer_name": "ombro_esq",
+      "z_order": 5,
+      "parent": "tronco",
+      "dimensions_px": [
+        60,
+        105
+      ],
+      "offset_px": [
+        610,
+        433
+      ],
+      "pivot_canvas_px": [
+        642,
+        468
+      ],
+      "pivot_local_px": [
+        32,
+        35
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 0,
+      "reconstructed_px": 1233,
+      "pivot_parent_local_px": [
+        90,
+        -212
+      ]
+    },
+    {
+      "file": "06_braco_esq.png",
+      "layer_name": "braco_esq",
+      "z_order": 6,
+      "parent": "ombro_esq",
+      "dimensions_px": [
+        102,
+        129
+      ],
+      "offset_px": [
+        623,
+        496
+      ],
+      "pivot_canvas_px": [
+        665,
+        520
+      ],
+      "pivot_local_px": [
+        42,
+        24
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 0,
+      "reconstructed_px": 3042,
+      "pivot_parent_local_px": [
+        23,
+        52
+      ]
+    },
+    {
+      "file": "07_antebraco_esq.png",
+      "layer_name": "antebraco_esq",
+      "z_order": 7,
+      "parent": "braco_esq",
+      "dimensions_px": [
+        134,
+        151
+      ],
+      "offset_px": [
+        646,
+        520
+      ],
+      "pivot_canvas_px": [
+        690,
+        588
+      ],
+      "pivot_local_px": [
+        44,
+        68
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 4808,
+      "reconstructed_px": 3720,
+      "pivot_parent_local_px": [
+        25,
+        68
+      ]
+    },
+    {
+      "file": "08_adaga_esq.png",
+      "layer_name": "adaga_esq",
+      "z_order": 8,
+      "parent": "mao_adaga_esq",
+      "dimensions_px": [
+        289,
+        314
+      ],
+      "offset_px": [
+        679,
+        430
+      ],
+      "pivot_canvas_px": [
+        732,
+        525
+      ],
+      "pivot_local_px": [
+        53,
+        95
+      ],
+      "source_mode": "accessory",
+      "primary_px": 11333,
+      "reconstructed_px": 0,
+      "pivot_parent_local_px": [
+        7,
+        3
+      ]
+    },
+    {
+      "file": "09_mao_adaga_esq.png",
+      "layer_name": "mao_adaga_esq",
+      "z_order": 9,
+      "parent": "antebraco_esq",
+      "dimensions_px": [
+        113,
+        119
+      ],
+      "offset_px": [
+        670,
+        456
+      ],
+      "pivot_canvas_px": [
+        725,
+        522
+      ],
+      "pivot_local_px": [
+        55,
+        66
+      ],
+      "source_mode": "master",
+      "primary_px": 5215,
+      "reconstructed_px": 484,
+      "hand_anchor_px": [
+        725,
+        521
+      ],
+      "pivot_parent_local_px": [
+        35,
+        -66
+      ]
+    },
+    {
+      "file": "10_coxa_esq.png",
+      "layer_name": "coxa_esq",
+      "z_order": 10,
+      "parent": "quadril",
+      "dimensions_px": [
+        227,
+        234
+      ],
+      "offset_px": [
+        560,
+        841
+      ],
+      "pivot_canvas_px": [
+        625,
+        910
+      ],
+      "pivot_local_px": [
+        65,
+        69
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 12868,
+      "reconstructed_px": 8564,
+      "pivot_parent_local_px": [
+        115,
+        185
+      ]
+    },
+    {
+      "file": "11_perna_esq.png",
+      "layer_name": "perna_esq",
+      "z_order": 11,
+      "parent": "coxa_esq",
+      "dimensions_px": [
+        180,
+        279
+      ],
+      "offset_px": [
+        608,
+        996
+      ],
+      "pivot_canvas_px": [
+        692,
+        1035
+      ],
+      "pivot_local_px": [
+        84,
+        39
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 19359,
+      "reconstructed_px": 2154,
+      "pivot_parent_local_px": [
+        67,
+        125
+      ]
+    },
+    {
+      "file": "12_bota_esq.png",
+      "layer_name": "bota_esq",
+      "z_order": 12,
+      "parent": "perna_esq",
+      "dimensions_px": [
+        176,
+        158
+      ],
+      "offset_px": [
+        617,
+        1210
+      ],
+      "pivot_canvas_px": [
+        698,
+        1245
+      ],
+      "pivot_local_px": [
+        81,
+        35
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 15011,
+      "reconstructed_px": 0,
+      "foot_contact_px": [
+        746,
+        1363
+      ],
+      "pivot_parent_local_px": [
+        6,
+        210
+      ]
+    },
+    {
+      "file": "13_coxa_dir.png",
+      "layer_name": "coxa_dir",
+      "z_order": 13,
+      "parent": "quadril",
+      "dimensions_px": [
+        202,
+        324
+      ],
+      "offset_px": [
+        294,
+        848
+      ],
+      "pivot_canvas_px": [
+        410,
+        915
+      ],
+      "pivot_local_px": [
+        116,
+        67
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 20956,
+      "reconstructed_px": 6284,
+      "pivot_parent_local_px": [
+        -100,
+        190
+      ]
+    },
+    {
+      "file": "14_perna_dir.png",
+      "layer_name": "perna_dir",
+      "z_order": 14,
+      "parent": "coxa_dir",
+      "dimensions_px": [
+        191,
+        281
+      ],
+      "offset_px": [
+        216,
+        1080
+      ],
+      "pivot_canvas_px": [
+        345,
+        1110
+      ],
+      "pivot_local_px": [
+        129,
+        30
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 22051,
+      "reconstructed_px": 1479,
+      "pivot_parent_local_px": [
+        -65,
+        195
+      ]
+    },
+    {
+      "file": "15_bota_dir.png",
+      "layer_name": "bota_dir",
+      "z_order": 15,
+      "parent": "perna_dir",
+      "dimensions_px": [
+        104,
+        153
+      ],
+      "offset_px": [
+        200,
+        1316
+      ],
+      "pivot_canvas_px": [
+        265,
+        1345
+      ],
+      "pivot_local_px": [
+        65,
+        29
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 11854,
+      "reconstructed_px": 0,
+      "foot_contact_px": [
+        257.5,
+        1466.0
+      ],
+      "pivot_parent_local_px": [
+        -80,
+        235
+      ]
+    },
+    {
+      "file": "16_quadril.png",
+      "layer_name": "quadril",
+      "z_order": 16,
+      "parent": null,
+      "dimensions_px": [
+        412,
+        320
+      ],
+      "offset_px": [
+        303,
+        647
+      ],
+      "pivot_canvas_px": [
+        510,
+        725
+      ],
+      "pivot_local_px": [
+        207,
+        78
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 39816,
+      "reconstructed_px": 15698,
+      "pivot_parent_local_px": [
+        510,
+        725
+      ]
+    },
+    {
+      "file": "17_pontas_tecido.png",
+      "layer_name": "pontas_tecido",
+      "z_order": 17,
+      "parent": "quadril",
+      "dimensions_px": [
+        261,
+        155
+      ],
+      "offset_px": [
+        390,
+        816
+      ],
+      "pivot_canvas_px": [
+        515,
+        840
+      ],
+      "pivot_local_px": [
+        125,
+        24
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 37158,
+      "reconstructed_px": 0,
+      "pivot_parent_local_px": [
+        5,
+        115
+      ]
+    },
+    {
+      "file": "18_tronco.png",
+      "layer_name": "tronco",
+      "z_order": 18,
+      "parent": "quadril",
+      "dimensions_px": [
+        275,
+        361
+      ],
+      "offset_px": [
+        419,
+        390
+      ],
+      "pivot_canvas_px": [
+        552,
+        680
+      ],
+      "pivot_local_px": [
+        133,
+        290
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 50057,
+      "reconstructed_px": 6809,
+      "pivot_parent_local_px": [
+        42,
+        -45
+      ]
+    },
+    {
+      "file": "19_pescoco.png",
+      "layer_name": "pescoco",
+      "z_order": 19,
+      "parent": "tronco",
+      "dimensions_px": [
+        141,
+        95
+      ],
+      "offset_px": [
+        491,
+        369
+      ],
+      "pivot_canvas_px": [
+        562,
+        420
+      ],
+      "pivot_local_px": [
+        71,
+        51
+      ],
+      "source_mode": "master",
+      "primary_px": 5470,
+      "reconstructed_px": 655,
+      "pivot_parent_local_px": [
+        10,
+        -260
+      ]
+    },
+    {
+      "file": "20_cabeca.png",
+      "layer_name": "cabeca",
+      "z_order": 20,
+      "parent": "pescoco",
+      "dimensions_px": [
+        171,
+        153
+      ],
+      "offset_px": [
+        506,
+        246
+      ],
+      "pivot_canvas_px": [
+        590,
+        385
+      ],
+      "pivot_local_px": [
+        84,
+        139
+      ],
+      "source_mode": "master",
+      "primary_px": 3623,
+      "reconstructed_px": 1311,
+      "pivot_parent_local_px": [
+        28,
+        -35
+      ]
+    },
+    {
+      "file": "21_rosto_olhos.png",
+      "layer_name": "rosto_olhos",
+      "z_order": 21,
+      "parent": "cabeca",
+      "dimensions_px": [
+        128,
+        114
+      ],
+      "offset_px": [
+        536,
+        277
+      ],
+      "pivot_canvas_px": [
+        602,
+        330
+      ],
+      "pivot_local_px": [
+        66,
+        53
+      ],
+      "source_mode": "master",
+      "primary_px": 8825,
+      "reconstructed_px": 243,
+      "pivot_parent_local_px": [
+        12,
+        -55
+      ]
+    },
+    {
+      "file": "22_franja.png",
+      "layer_name": "franja",
+      "z_order": 22,
+      "parent": "cabeca",
+      "dimensions_px": [
+        162,
+        109
+      ],
+      "offset_px": [
+        516,
+        198
+      ],
+      "pivot_canvas_px": [
+        598,
+        245
+      ],
+      "pivot_local_px": [
+        82,
+        47
+      ],
+      "source_mode": "master",
+      "primary_px": 14728,
+      "reconstructed_px": 0,
+      "pivot_parent_local_px": [
+        8,
+        -140
+      ]
+    },
+    {
+      "file": "23_brincos_cruz.png",
+      "layer_name": "brincos_cruz",
+      "z_order": 23,
+      "parent": "cabeca",
+      "dimensions_px": [
+        173,
+        68
+      ],
+      "offset_px": [
+        523,
+        336
+      ],
+      "pivot_canvas_px": [
+        532,
+        355
+      ],
+      "pivot_local_px": [
+        9,
+        19
+      ],
+      "source_mode": "master",
+      "primary_px": 2613,
+      "reconstructed_px": 0,
+      "pivot_parent_local_px": [
+        -58,
+        -30
+      ]
+    },
+    {
+      "file": "24_ombro_dir.png",
+      "layer_name": "ombro_dir",
+      "z_order": 24,
+      "parent": "tronco",
+      "dimensions_px": [
+        120,
+        132
+      ],
+      "offset_px": [
+        400,
+        411
+      ],
+      "pivot_canvas_px": [
+        468,
+        445
+      ],
+      "pivot_local_px": [
+        68,
+        34
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 2213,
+      "reconstructed_px": 3221,
+      "pivot_parent_local_px": [
+        -84,
+        -235
+      ]
+    },
+    {
+      "file": "25_braco_dir.png",
+      "layer_name": "braco_dir",
+      "z_order": 25,
+      "parent": "ombro_dir",
+      "dimensions_px": [
+        167,
+        197
+      ],
+      "offset_px": [
+        310,
+        480
+      ],
+      "pivot_canvas_px": [
+        428,
+        505
+      ],
+      "pivot_local_px": [
+        118,
+        25
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 5983,
+      "reconstructed_px": 4976,
+      "pivot_parent_local_px": [
+        -40,
+        60
+      ]
+    },
+    {
+      "file": "26_antebraco_dir.png",
+      "layer_name": "antebraco_dir",
+      "z_order": 26,
+      "parent": "braco_dir",
+      "dimensions_px": [
+        161,
+        199
+      ],
+      "offset_px": [
+        232,
+        602
+      ],
+      "pivot_canvas_px": [
+        355,
+        642
+      ],
+      "pivot_local_px": [
+        123,
+        40
+      ],
+      "source_mode": "base_preferred",
+      "primary_px": 12247,
+      "reconstructed_px": 1819,
+      "pivot_parent_local_px": [
+        -73,
+        137
+      ]
+    },
+    {
+      "file": "27_adaga_dir.png",
+      "layer_name": "adaga_dir",
+      "z_order": 27,
+      "parent": "mao_adaga_dir",
+      "dimensions_px": [
+        319,
+        153
+      ],
+      "offset_px": [
+        56,
+        718
+      ],
+      "pivot_canvas_px": [
+        315,
+        795
+      ],
+      "pivot_local_px": [
+        259,
+        77
+      ],
+      "source_mode": "accessory",
+      "primary_px": 8232,
+      "reconstructed_px": 0,
+      "pivot_parent_local_px": [
+        -10,
+        10
+      ]
+    },
+    {
+      "file": "28_mao_adaga_dir.png",
+      "layer_name": "mao_adaga_dir",
+      "z_order": 28,
+      "parent": "antebraco_dir",
+      "dimensions_px": [
+        116,
+        108
+      ],
+      "offset_px": [
+        265,
+        756
+      ],
+      "pivot_canvas_px": [
+        325,
+        785
+      ],
+      "pivot_local_px": [
+        60,
+        29
+      ],
+      "source_mode": "master",
+      "primary_px": 10107,
+      "reconstructed_px": 0,
+      "hand_anchor_px": [
+        323,
+        785
+      ],
+      "pivot_parent_local_px": [
+        -30,
+        143
+      ]
+    },
+    {
+      "file": "29_capa_frente.png",
+      "layer_name": "capa_frente",
+      "z_order": 29,
+      "parent": "tronco",
+      "dimensions_px": [
+        632,
+        299
+      ],
+      "offset_px": [
+        79,
+        409
+      ],
+      "pivot_canvas_px": [
+        460,
+        475
+      ],
+      "pivot_local_px": [
+        381,
+        66
+      ],
+      "source_mode": "accessory",
+      "primary_px": 53344,
+      "reconstructed_px": 0,
+      "pivot_parent_local_px": [
+        -92,
+        -205
+      ]
+    }
+  ],
+  "hierarchy_root": "quadril",
+  "parent_space_formula": "root (quadril): pivot_parent_local_px = pivot_canvas_px; non-root: pivot_parent_local_px = [pivot_canvas_px[0] - parent.pivot_canvas_px[0], pivot_canvas_px[1] - parent.pivot_canvas_px[1]]"
+}

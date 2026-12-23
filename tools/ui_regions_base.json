@@ -1,0 +1,39 @@
+{
+  "_comment": "Regioes da captura de batalha 1280x720. Ajustar por captura: a F3 move as fileiras.",
+  "regions": {
+    "top_bar": [0, 0, 1280, 58],
+    "comitiva": [14, 68, 556, 124],
+    "turn_panel": [588, 68, 1100, 128],
+    "supremas": [14, 136, 202, 492],
+    "stage": [210, 136, 1258, 492],
+    "hand_rail": [14, 496, 1266, 672],
+    "end_turn": [1146, 496, 1266, 672]
+  },
+  "units": {
+    "ally": [
+      [246, 188, 393, 432],
+      [400, 188, 547, 432],
+      [553, 188, 700, 432]
+    ],
+    "enemy": [
+      [806, 176, 1000, 444],
+      [1014, 176, 1204, 444]
+    ]
+  },
+  "hand_cards": [
+    [252, 512, 402, 672],
+    [406, 512, 556, 672],
+    [560, 512, 710, 672],
+    [714, 512, 864, 672],
+    [868, 512, 1018, 672]
+  ],
+  "text_pairs": {
+    "nome_aliado": {"rect": [274, 346, 364, 372], "kind": "corpo"},
+    "estresse_meta": {"rect": [266, 412, 374, 432], "kind": "corpo"},
+    "titulo_turno": {"rect": [772, 76, 920, 110], "kind": "corpo"},
+    "descricao_carta": {"rect": [262, 636, 396, 664], "kind": "corpo"},
+    "hp_inimigo": {"rect": [870, 416, 940, 440], "kind": "critico"},
+    "custo_carta": {"rect": [255, 515, 300, 555], "kind": "critico"},
+    "pa_energia": {"rect": [170, 600, 200, 645], "kind": "critico"}
+  }
+}

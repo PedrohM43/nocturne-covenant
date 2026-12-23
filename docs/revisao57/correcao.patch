@@ -1,0 +1,25 @@
+--- a/scripts/ui/CharacterPresentation.gd
++++ b/scripts/ui/CharacterPresentation.gd
+@@ -292,5 +292,5 @@
+ 			_action_rect.pivot_offset = draw_sz * cpiv
+ 			_action_rect.position = draw_off + coff
+-			_action_rect.scale = Vector2(psc if false else csc, csc)
++			_action_rect.scale = Vector2(csc, csc)
+ 			_action_rect.rotation = 0.0
+ 			_action_rect.visible = true
+--- a/scripts/core/SelfTestRunner.gd
++++ b/scripts/core/SelfTestRunner.gd
+@@ -1909,5 +1909,5 @@
+ 	var hov_sheen := float(btn_dark.get_meta("sheen_t", 0.0))
+ 	var hov_scale := btn_dark.scale.x
+-	var card_anim_ok := bv56.CARD_DRAW_DUR >= 0.22 and hov_sheen > 0.0 and hov_scale > 1.0
++	var card_anim_ok: bool = bv56.CARD_DRAW_DUR >= 0.22 and hov_sheen > 0.0 and hov_scale > 1.0
+ 	_add("ref57_card_animations_cycle", card_anim_ok,
+ 		"draw_dur=%.2f sheen=%.2f hov_scale=%.2f" % [bv56.CARD_DRAW_DUR, hov_sheen, hov_scale])
+@@ -1923,5 +1923,5 @@
+ 	var hs_reduced: float = bv56._hitstop_t
+ 	GameState.reduced_motion = false
+-	var curves_distinct := CharacterExpressions.action_motion_curve("rinne")["hit_dx"] != CharacterExpressions.action_motion_curve("vex")["hit_dx"] \
++	var curves_distinct: bool = CharacterExpressions.action_motion_curve("rinne")["hit_dx"] != CharacterExpressions.action_motion_curve("vex")["hit_dx"] \
+ 		and CharacterExpressions.action_motion_curve("sera")["hit_dy"] != CharacterExpressions.action_motion_curve("kaelen")["hit_dy"]
+ 	_add("ref58_hitstop_and_hero_curves", hs_normal >= 0.03 and hs_reduced == 0.0 and curves_distinct,

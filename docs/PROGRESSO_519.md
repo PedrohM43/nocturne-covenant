@@ -1,0 +1,23 @@
+# PROGRESSO 519 — Final Visual Polish, QA & Game Experience
+- 2026-12-16 15:45 Início da missão autônoma. Fatos verificados somente leitura pelo agente principal: LEIA-ME, base 01 Atual/p1_MUSE_518, 13 docs *518*, Godot 4.7.2; EXE 518 608.421.000 B reexportado com quadros da Sera (autoteste EXE 116/116 sera=7); destinos p1_MUSE_519 e NC_ASSETS_519 inexistentes; disco 43,75 GB livres; nenhum Godot rodando.
+- Próximo comando que altera o PC: criar cópia enxuta 01 Atual/p1_MUSE_519 a partir de p1_MUSE_518 com robocopy /XJ excluindo .godot/build/.git/binários/vídeos e criar 05 Artes/NC_ASSETS_519; não toca 518, original, junções nem saves.
+- Cópia criada: 2857 arquivos, 125,8 MB (webp 1174/84,8MB, png 80/36,8MB, motion 550/52,6MB). Auditoria local: 33 cartas CardDB, 15 inimigos (2 chefes), áudio 100% sintetizado procedural, export all_resources excluindo só docs/build (tools/py/ps1/md/csv iam no pacote), cache LRU 192 sem orçamento de bytes (~230MB texturas na 5.18), idle Kaelen/Vex amplitudes baixas no rig.
+- Arte em staging (2 subagentes): correção attack_mid_return da Rinne; loops desenhados p/ kaelen_blood_vow, vex_thousand_fangs, kaelen_execution (mais escuras). Uma tentativa/folha.
+- Código 5.19 em staging: personalidade de movimento por carta (freq/amp/intensidade por classe+dono+semente), cache cap 160 + orçamento 96MB estimado, idle Kaelen/Vex reforçado, áudio com dedupe 70ms/limite 3 vozes/volumes por som + 5 feedbacks novos (draw/discard/cancel/heal/hover) ligados, idle de inimigo por tier+semente (chefe lento/pesado), tooltips + dica de primeira partida no menu, export exclui tools/docs/*.md/*.py/*.ps1/*.csv/*.json, autotestes ref519 x4, ferramentas qa519 (interact/battles50/perf/record33/export).
+- Comando PC: envia bundle código/ferramentas/presets para p1_MUSE_519, importa com perfil isolado, roda autoteste fonte + interact 60/144 FPS.
+- Arte Rinne APROVADA em staging: attack_mid_return 5.18 estava espelhado (escudo à direita) e cabeça ~26% menor; novo quadro 600x804 RGBA, escudo à esquerda, cabeça ~245px vs recover ~249px, chroma 0px, folha antes/depois + GIF inspecionados.
+- Comando PC: envia bundle + quadro da Rinne (substitui seq518/attack_mid_return.webp na cópia 519, original em NC_ASSETS_519), importa perfil isolado, autoteste + interact 60/144.
+- Primeira execução: import exit 0; autoteste fonte 120/120 ALL=True (116+4 ref519: personalidades 33/33 distintas, cache 160/160 bytes_est 43,1MB<96MB, áudios novos, idle amplitudes); interact 12/12 em 60 e 144 FPS. Disco 42,71 GB.
+- Comando PC: interact restante (30/90/120/165/240), 50 batalhas, benchmark 3 rodadas alternadas 518x519 mesmo cenário com dados brutos.
+- Interação 12/12 nos 7 FPS (30/60/90/120/144/165/240) — correção da 5.18 preservada.
+- Arte cartas 3/3 folhas geradas e aceitas em staging (blood_vow ressalva forte opacidade 0,40; thousand_fangs 0,62 clareia sem escurecer; execution 0,85), loops 12q com fechamento 12→1 menor diff; integração substituindo energy_loop das 3 cartas + opacidade calibrada no perfil.
+- Batalhas 50/50 completas (49 vitórias). Benchmark 3 rodadas alternadas 518x519, 10 segmentos, dados brutos CSV/JSON: P95 comparável com variância forte de carga externa (rodada 1 lenta p/ ambas, rodada 3 lenta na 519), órfãos 0, texturas 519 184→228MB vs 518 186→232MB (cache com orçamento). Disco 42,77 GB.
+- Comando PC: integra loops desenhados (energy_loop das 3 cartas + originais NC_ASSETS_519), reimporta, autoteste, capturas 6 resoluções, grava 33 vídeos.
+- Loops integrados (12q x3), autoteste 120/120 de novo, 6 resoluções com 12 capturas. Disco 42,73 GB.
+- Comando PC: grava os 33 vídeos nomeados da 5.19 (Movie Maker 1280x720/60 H.264/AAC + folhas de contato).
+- Vídeos 33/33 gravados (33 refeito após bug de array no script; batalha completa victory=true). 
+- Comando PC: exporta EXE/APK finais, autoteste no EXE, hashes, assinatura APK, organiza docs/manifesto na entrega e verifica preservação.
+- Exportação falhou: templates não encontrados (pasta vazia no perfil isolado); junção de templates criada no perfil e rerodada.
+- Comando PC: reexporta EXE/APK + autoteste no EXE.
+- ENTREGA CONCLUÍDA: EXE 608.202.104 B sha256 87055577…8537E2, autoteste no EXE 120/120 ALL=True (JSON gravado); APK 526.861.820 B sha256 214ED54B…26792, assinatura META-INF verificada, Android físico não validado; 33 vídeos H.264 1280x720/60 FFprobe (5,6–17,5s) + 33 folhas; 15 docs (14 *519* + planejamento Fase 6); manifesto 1.326 linhas; originais NC_ASSETS_519 37 arquivos; versões 515/517/518/519 presentes; disco 40,97 GB livres. Pacote ~0,2MB menor que 5.18 apesar dos loops novos (exclude tools/docs; VRAM domina).
+- Comando PC: atualiza progresso final na cópia/entrega e limpa zips temporários próprios nc519_*.zip.

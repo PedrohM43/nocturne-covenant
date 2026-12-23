@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cl4huho1psbh1"
+
+[deps]
+
+files=["res://docs/manifest_517.path.translation", "res://docs/manifest_517.category.translation", "res://docs/manifest_517.bytes.translation", "res://docs/manifest_517.origin.translation", "res://docs/manifest_517.integrated.translation"]
+
+source_file="res://docs/manifest_517.csv"
+dest_files=["res://docs/manifest_517.path.translation", "res://docs/manifest_517.category.translation", "res://docs/manifest_517.bytes.translation", "res://docs/manifest_517.origin.translation", "res://docs/manifest_517.integrated.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

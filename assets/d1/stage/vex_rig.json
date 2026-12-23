@@ -1,0 +1,429 @@
+{
+  "vex": [
+    {
+      "name": "capa_tras",
+      "parent": "tronco",
+      "file": "vex/00_capa_tras.png",
+      "z": 0,
+      "at": [
+        -72,
+        40
+      ],
+      "anchor": [
+        399,
+        555
+      ]
+    },
+    {
+      "name": "cabelo_traseiro",
+      "parent": "cabeca",
+      "file": "vex/01_cabelo_traseiro.png",
+      "z": 1,
+      "at": [
+        0,
+        -100
+      ],
+      "anchor": [
+        75,
+        112
+      ]
+    },
+    {
+      "name": "pontas_cabelo",
+      "parent": "cabelo_traseiro",
+      "file": "vex/02_pontas_cabelo.png",
+      "z": 2,
+      "at": [
+        0,
+        80
+      ],
+      "anchor": [
+        113,
+        12
+      ]
+    },
+    {
+      "name": "mechas_moveis_dir",
+      "parent": "cabeca",
+      "file": "vex/03_mechas_moveis_dir.png",
+      "z": 3,
+      "at": [
+        -95,
+        -160
+      ],
+      "anchor": [
+        210,
+        66
+      ]
+    },
+    {
+      "name": "mechas_moveis_esq",
+      "parent": "cabeca",
+      "file": "vex/04_mechas_moveis_esq.png",
+      "z": 4,
+      "at": [
+        72,
+        -140
+      ],
+      "anchor": [
+        9,
+        58
+      ]
+    },
+    {
+      "name": "ombro_esq",
+      "parent": "tronco",
+      "file": "vex/05_ombro_esq.png",
+      "z": 5,
+      "at": [
+        90,
+        -212
+      ],
+      "anchor": [
+        32,
+        35
+      ]
+    },
+    {
+      "name": "braco_esq",
+      "parent": "ombro_esq",
+      "file": "vex/06_braco_esq.png",
+      "z": 6,
+      "at": [
+        23,
+        52
+      ],
+      "anchor": [
+        42,
+        24
+      ]
+    },
+    {
+      "name": "antebraco_esq",
+      "parent": "braco_esq",
+      "file": "vex/07_antebraco_esq.png",
+      "z": 7,
+      "at": [
+        25,
+        68
+      ],
+      "anchor": [
+        44,
+        68
+      ]
+    },
+    {
+      "name": "adaga_esq",
+      "parent": "mao_adaga_esq",
+      "file": "vex/08_adaga_esq.png",
+      "z": 8,
+      "at": [
+        7,
+        3
+      ],
+      "anchor": [
+        53,
+        95
+      ]
+    },
+    {
+      "name": "mao_adaga_esq",
+      "parent": "antebraco_esq",
+      "file": "vex/09_mao_adaga_esq.png",
+      "z": 9,
+      "at": [
+        35,
+        -66
+      ],
+      "anchor": [
+        55,
+        66
+      ]
+    },
+    {
+      "name": "coxa_esq",
+      "parent": "quadril",
+      "file": "vex/10_coxa_esq.png",
+      "z": 10,
+      "at": [
+        115,
+        185
+      ],
+      "anchor": [
+        65,
+        69
+      ]
+    },
+    {
+      "name": "perna_esq",
+      "parent": "coxa_esq",
+      "file": "vex/11_perna_esq.png",
+      "z": 11,
+      "at": [
+        67,
+        125
+      ],
+      "anchor": [
+        84,
+        39
+      ]
+    },
+    {
+      "name": "bota_esq",
+      "parent": "perna_esq",
+      "file": "vex/12_bota_esq.png",
+      "z": 12,
+      "at": [
+        6,
+        210
+      ],
+      "anchor": [
+        81,
+        35
+      ]
+    },
+    {
+      "name": "coxa_dir",
+      "parent": "quadril",
+      "file": "vex/13_coxa_dir.png",
+      "z": 13,
+      "at": [
+        -100,
+        190
+      ],
+      "anchor": [
+        116,
+        67
+      ]
+    },
+    {
+      "name": "perna_dir",
+      "parent": "coxa_dir",
+      "file": "vex/14_perna_dir.png",
+      "z": 14,
+      "at": [
+        -65,
+        195
+      ],
+      "anchor": [
+        129,
+        30
+      ]
+    },
+    {
+      "name": "bota_dir",
+      "parent": "perna_dir",
+      "file": "vex/15_bota_dir.png",
+      "z": 15,
+      "at": [
+        -80,
+        235
+      ],
+      "anchor": [
+        65,
+        29
+      ]
+    },
+    {
+      "name": "quadril",
+      "parent": "",
+      "file": "vex/16_quadril.png",
+      "z": 16,
+      "at": [
+        510,
+        725
+      ],
+      "anchor": [
+        207,
+        78
+      ]
+    },
+    {
+      "name": "pontas_tecido",
+      "parent": "quadril",
+      "file": "vex/17_pontas_tecido.png",
+      "z": 17,
+      "at": [
+        5,
+        115
+      ],
+      "anchor": [
+        125,
+        24
+      ]
+    },
+    {
+      "name": "tronco",
+      "parent": "quadril",
+      "file": "vex/18_tronco.png",
+      "z": 18,
+      "at": [
+        42,
+        -45
+      ],
+      "anchor": [
+        133,
+        290
+      ]
+    },
+    {
+      "name": "pescoco",
+      "parent": "tronco",
+      "file": "vex/19_pescoco.png",
+      "z": 19,
+      "at": [
+        10,
+        -260
+      ],
+      "anchor": [
+        71,
+        51
+      ]
+    },
+    {
+      "name": "cabeca",
+      "parent": "pescoco",
+      "file": "vex/20_cabeca.png",
+      "z": 20,
+      "at": [
+        28,
+        -35
+      ],
+      "anchor": [
+        84,
+        139
+      ]
+    },
+    {
+      "name": "rosto_olhos",
+      "parent": "cabeca",
+      "file": "vex/21_rosto_olhos.png",
+      "z": 21,
+      "at": [
+        12,
+        -55
+      ],
+      "anchor": [
+        66,
+        53
+      ]
+    },
+    {
+      "name": "franja",
+      "parent": "cabeca",
+      "file": "vex/22_franja.png",
+      "z": 22,
+      "at": [
+        8,
+        -140
+      ],
+      "anchor": [
+        82,
+        47
+      ]
+    },
+    {
+      "name": "brincos_cruz",
+      "parent": "cabeca",
+      "file": "vex/23_brincos_cruz.png",
+      "z": 23,
+      "at": [
+        -58,
+        -30
+      ],
+      "anchor": [
+        9,
+        19
+      ]
+    },
+    {
+      "name": "ombro_dir",
+      "parent": "tronco",
+      "file": "vex/24_ombro_dir.png",
+      "z": 24,
+      "at": [
+        -84,
+        -235
+      ],
+      "anchor": [
+        68,
+        34
+      ]
+    },
+    {
+      "name": "braco_dir",
+      "parent": "ombro_dir",
+      "file": "vex/25_braco_dir.png",
+      "z": 25,
+      "at": [
+        -40,
+        60
+      ],
+      "anchor": [
+        118,
+        25
+      ]
+    },
+    {
+      "name": "antebraco_dir",
+      "parent": "braco_dir",
+      "file": "vex/26_antebraco_dir.png",
+      "z": 26,
+      "at": [
+        -73,
+        137
+      ],
+      "anchor": [
+        123,
+        40
+      ]
+    },
+    {
+      "name": "adaga_dir",
+      "parent": "mao_adaga_dir",
+      "file": "vex/27_adaga_dir.png",
+      "z": 27,
+      "at": [
+        -10,
+        10
+      ],
+      "anchor": [
+        259,
+        77
+      ]
+    },
+    {
+      "name": "mao_adaga_dir",
+      "parent": "antebraco_dir",
+      "file": "vex/28_mao_adaga_dir.png",
+      "z": 28,
+      "at": [
+        -30,
+        143
+      ],
+      "anchor": [
+        60,
+        29
+      ]
+    },
+    {
+      "name": "capa_frente",
+      "parent": "tronco",
+      "file": "vex/29_capa_frente.png",
+      "z": 29,
+      "at": [
+        -92,
+        -205
+      ],
+      "anchor": [
+        381,
+        66
+      ]
+    }
+  ],
+  "feet_local": [
+    502.0,
+    1466.0
+  ],
+  "scale": 0.308
+}

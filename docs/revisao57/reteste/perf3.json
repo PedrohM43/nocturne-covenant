@@ -1,0 +1,12 @@
+{
+  "avg_draw_calls": 315.3,
+  "avg_fps_equiv": 110.7,
+  "avg_frame_ms": 9.03,
+  "frames": 240,
+  "max_frame_ms": 41.82,
+  "orphan_nodes": 0,
+  "p95_frame_ms": 11.55,
+  "scene": "battle_during_actions",
+  "static_mem_mb": 52.0,
+  "tex_mem_mb": 132.0
+}

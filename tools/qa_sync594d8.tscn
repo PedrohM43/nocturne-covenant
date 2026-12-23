@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tools/qa_sync594d8.gd" id="1"]
+
+[node name="QASync594D8" type="Node"]
+script = ExtResource("1")

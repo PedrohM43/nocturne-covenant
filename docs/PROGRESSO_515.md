@@ -1,0 +1,28 @@
+# PROGRESSO 515
+- 2026-12-16 08:47 Início Fase 5.15 Living Cards & Character Motion. Base p1_MUSE_514 verificada somente leitura; destinos p1_MUSE_515 e NC_ASSETS_515 inexistentes; disco 34,76 GB livres.
+- Comando PC: cria cópia enxuta p1_MUSE_515 a partir de p1_MUSE_514 (exclui .godot/build/.git/binários/vídeos) e estrutura NC_ASSETS_515 vazia; não toca versões anteriores nem saves.
+- Cópia criada: 1318 arquivos, 91,3 MB; disco 34,63 GB livres.
+- Comando PC: cria zip temporário de staging (docs/auditorias/scripts/shaders/tools) em Downloads para leitura local; não altera o projeto.
+- Auditorias lidas: Vex 86,3% (rev) / 76,8% (aud) pixels <20/255; screen cai na mistura padrão; máscaras/depth declarados sem consumo; burst/fragment/dissipation sem referências; performance 5.14 vazia; Kaelen embers corrigido (preservar).
+- Comando PC: zip temporário com camadas/shaders/transições/retratos para análise local; não altera o projeto.
+- Inventário/medição local: compositor 5.14 escurecia Vex (85,7% <20/255 vs 62,2% original) e Kaelen (60,5% vs 44,6%); causas: multiply com RGB transparente escuro sobre o sujeito, screen caindo em alpha com fumaça escura, lâminas ausentes nas camadas. Extraídas camadas 13_dagger_glint/13_blade_glint da arte hi original.
+- Implementado local: shader card_living515 (passe único, blends reais, máscaras luz/emissão/depth), CardLayeredArt reescrito, perfis ajustados (véu atrás do sujeito), transferência com 6 componentes, Sequence59 com in-betweens 5.15, cenários QA e testes ref515.
+- Comando PC: envia bundle de código/assets 5.15 para p1_MUSE_515, importa no Godot e roda autoteste com perfil isolado.
+- Shader compilando; autoteste 105/106 (só faltavam quadros novos). Arte: 32 quadros intermediários gerados/inspecionados (8/herói), folhas de contato aprovadas; ressalvas: vex defense com duas adagas, kaelen defense mão na lâmina.
+- Comando PC: envia quadros seq515 (WebP) para p1_MUSE_515, importa e repete autoteste.
+- Autoteste fonte 106/106 (102 anteriores + 4 ref515), logs sem erros. Quadros novos integrados: 32 (8/herói).
+- Comando PC: captura evidências visuais 5.15 (still/closeup/inspeção) e referência 5.14 com perfis isolados, sem alterar projetos.
+- Validação visual: Vex inspeção crop<20 86,1%→28,8% (adaga legível); Kaelen lâmina/brasas legíveis; Sera/Rinne aprovadas. 
+- Comando PC: envia ferramentas 5.15, roda 12 batalhas completas e validação de interações com perfil isolado.
+- Batalhas 12/12 (11 vitórias + derrota + prolongada), interações 5/5; erro de instância liberada em _update_fanned_cards corrigido com guarda.
+- Comando PC: envia correção, repete batalhas e mede performance 5.14×5.15 alternada (3×) com dados brutos.
+- Guarda tipada corrigida (parse error detectado nos logs; batalhas/perf serão repetidos; CPU do PC em 79–91% por carga alheia — contaminação declarada).
+- Comando PC: envia correção, autoteste rápido, batalhas e performance alternada novamente.
+- Performance bruta salva (3× alternada): 5.15 avg 13,81–14,59 ms vs 5.14 13,18–17,79 ms; draw calls 309→289; texturas +6–8 MB; órfãos 0. CPU variou (carga alheia) — declarado.
+- Comando PC: envia guarda de validade, repete batalhas (logs limpos), exporta Windows/Android e valida EXE/APK.
+- Batalhas repetidas com logs limpos (0 erros). Exportação falhou por junction de templates (APPDATA isolado) — corrigido.
+- Comando PC: envia correção e exporta Windows/Android com validação do EXE e assinatura do APK.
+- EXE exportado (414.197.800 B) com autoteste exit 0; APK debug (332.461.022 B) assinatura v2+v3 verificada; nenhum aparelho Android conectado.
+- Comando PC: grava os 20 vídeos nomeados do jogo real e evidências de resoluções.
+- Vídeos: 20/20 gravados do jogo real (01–20 nomeados) + resoluções 960×540–1920×1080 e 1080×720. EXE autoteste 106/106.
+- Comando PC: envia documentação final e originais para NC_ASSETS_515, verifica vídeos (FFprobe), preservação do p1 e limpa zips temporários de staging.

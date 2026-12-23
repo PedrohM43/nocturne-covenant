@@ -1,0 +1,5 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://build/594D11/verificacao_2212/ensaio_trio.gd" id="1"]
+
+[node name="Trio" type="Node"]
+script = ExtResource("1")

@@ -1,0 +1,587 @@
+{
+ "city": "Véspera",
+ "master_map": "02_city_master/city_vespera_master.png",
+ "coordinate_system": "UV 0–1, origem canto superior esquerdo",
+ "hotspots": [
+  {
+   "id": "beacon_tower",
+   "display_name": "Torre do Farol",
+   "district": "upper",
+   "center_uv": [
+    0.365,
+    0.18
+   ],
+   "polygon_uv": [
+    [
+     0.325,
+     0.02
+    ],
+    [
+     0.41,
+     0.02
+    ],
+    [
+     0.425,
+     0.3
+    ],
+    [
+     0.4,
+     0.345
+    ],
+    [
+     0.33,
+     0.345
+    ],
+    [
+     0.31,
+     0.3
+    ]
+   ],
+   "background_path": "05_interiors/beacon_tower.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_beacon_tower.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "watcher_room",
+   "display_name": "Quarto do Vigia",
+   "district": "upper",
+   "center_uv": [
+    0.365,
+    0.155
+   ],
+   "polygon_uv": [
+    [
+     0.34,
+     0.095
+    ],
+    [
+     0.392,
+     0.095
+    ],
+    [
+     0.398,
+     0.22
+    ],
+    [
+     0.335,
+     0.22
+    ]
+   ],
+   "background_path": "05_interiors/watcher_room.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_watcher_room.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "cathedral",
+   "display_name": "Catedral",
+   "district": "upper",
+   "center_uv": [
+    0.565,
+    0.19
+   ],
+   "polygon_uv": [
+    [
+     0.515,
+     0.04
+    ],
+    [
+     0.56,
+     0.015
+    ],
+    [
+     0.59,
+     0.1
+    ],
+    [
+     0.632,
+     0.16
+    ],
+    [
+     0.632,
+     0.315
+    ],
+    [
+     0.508,
+     0.315
+    ]
+   ],
+   "background_path": "05_interiors/cathedral.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_cathedral.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "order_archive",
+   "display_name": "Arquivo da Ordem",
+   "district": "upper",
+   "center_uv": [
+    0.705,
+    0.195
+   ],
+   "polygon_uv": [
+    [
+     0.655,
+     0.11
+    ],
+    [
+     0.705,
+     0.07
+    ],
+    [
+     0.76,
+     0.115
+    ],
+    [
+     0.778,
+     0.2
+    ],
+    [
+     0.76,
+     0.29
+    ],
+    [
+     0.648,
+     0.29
+    ]
+   ],
+   "background_path": "05_interiors/order_archive.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_order_archive.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "city_council",
+   "display_name": "Conselho Cívico",
+   "district": "upper",
+   "center_uv": [
+    0.845,
+    0.205
+   ],
+   "polygon_uv": [
+    [
+     0.762,
+     0.175
+    ],
+    [
+     0.83,
+     0.13
+    ],
+    [
+     0.925,
+     0.15
+    ],
+    [
+     0.945,
+     0.22
+    ],
+    [
+     0.93,
+     0.29
+    ],
+    [
+     0.76,
+     0.29
+    ]
+   ],
+   "background_path": "05_interiors/city_council.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_city_council.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "city_walls",
+   "display_name": "Muralhas",
+   "district": "upper",
+   "center_uv": [
+    0.72,
+    0.335
+   ],
+   "polygon_uv": [
+    [
+     0.405,
+     0.31
+    ],
+    [
+     0.995,
+     0.245
+    ],
+    [
+     0.995,
+     0.36
+    ],
+    [
+     0.8,
+     0.405
+    ],
+    [
+     0.6,
+     0.38
+    ],
+    [
+     0.42,
+     0.36
+    ]
+   ],
+   "background_path": "05_interiors/city_walls.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_city_walls.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "plaza_bonds",
+   "display_name": "Praça dos Laços",
+   "district": "middle",
+   "center_uv": [
+    0.44,
+    0.5
+   ],
+   "polygon_uv": [
+    [
+     0.365,
+     0.46
+    ],
+    [
+     0.44,
+     0.425
+    ],
+    [
+     0.52,
+     0.47
+    ],
+    [
+     0.52,
+     0.565
+    ],
+    [
+     0.44,
+     0.59
+    ],
+    [
+     0.36,
+     0.56
+    ]
+   ],
+   "background_path": "05_interiors/plaza_bonds.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_plaza_bonds.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "ash_tavern",
+   "display_name": "Taverna das Cinzas",
+   "district": "middle",
+   "center_uv": [
+    0.325,
+    0.445
+   ],
+   "polygon_uv": [
+    [
+     0.265,
+     0.4
+    ],
+    [
+     0.325,
+     0.375
+    ],
+    [
+     0.388,
+     0.405
+    ],
+    [
+     0.39,
+     0.505
+    ],
+    [
+     0.268,
+     0.512
+    ]
+   ],
+   "background_path": "05_interiors/ash_tavern.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_ash_tavern.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "memory_forge",
+   "display_name": "Forja de Memórias",
+   "district": "middle",
+   "center_uv": [
+    0.615,
+    0.485
+   ],
+   "polygon_uv": [
+    [
+     0.572,
+     0.43
+    ],
+    [
+     0.632,
+     0.398
+    ],
+    [
+     0.668,
+     0.45
+    ],
+    [
+     0.662,
+     0.555
+    ],
+    [
+     0.57,
+     0.558
+    ]
+   ],
+   "background_path": "05_interiors/memory_forge.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_memory_forge.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "veil_garden",
+   "display_name": "Jardim do Véu",
+   "district": "middle",
+   "center_uv": [
+    0.745,
+    0.53
+   ],
+   "polygon_uv": [
+    [
+     0.66,
+     0.48
+    ],
+    [
+     0.75,
+     0.45
+    ],
+    [
+     0.832,
+     0.495
+    ],
+    [
+     0.83,
+     0.6
+    ],
+    [
+     0.665,
+     0.612
+    ]
+   ],
+   "background_path": "05_interiors/veil_garden.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_veil_garden.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "infirmary",
+   "display_name": "Enfermaria",
+   "district": "middle",
+   "center_uv": [
+    0.87,
+    0.465
+   ],
+   "polygon_uv": [
+    [
+     0.822,
+     0.42
+    ],
+    [
+     0.87,
+     0.388
+    ],
+    [
+     0.922,
+     0.42
+    ],
+    [
+     0.925,
+     0.545
+    ],
+    [
+     0.825,
+     0.548
+    ]
+   ],
+   "background_path": "05_interiors/infirmary.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_infirmary.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "night_market",
+   "display_name": "Mercado Noturno",
+   "district": "lower",
+   "center_uv": [
+    0.2,
+    0.725
+   ],
+   "polygon_uv": [
+    [
+     0.125,
+     0.66
+    ],
+    [
+     0.22,
+     0.63
+    ],
+    [
+     0.292,
+     0.685
+    ],
+    [
+     0.282,
+     0.82
+    ],
+    [
+     0.135,
+     0.835
+    ]
+   ],
+   "background_path": "05_interiors/night_market.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_night_market.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "lower_docks",
+   "display_name": "Cais Baixo",
+   "district": "lower",
+   "center_uv": [
+    0.43,
+    0.875
+   ],
+   "polygon_uv": [
+    [
+     0.315,
+     0.82
+    ],
+    [
+     0.47,
+     0.795
+    ],
+    [
+     0.582,
+     0.85
+    ],
+    [
+     0.565,
+     0.965
+    ],
+    [
+     0.33,
+     0.972
+    ]
+   ],
+   "background_path": "05_interiors/lower_docks.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_lower_docks.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "forgotten_museum",
+   "display_name": "Museu dos Esquecidos",
+   "district": "lower",
+   "center_uv": [
+    0.185,
+    0.585
+   ],
+   "polygon_uv": [
+    [
+     0.132,
+     0.54
+    ],
+    [
+     0.185,
+     0.508
+    ],
+    [
+     0.242,
+     0.545
+    ],
+    [
+     0.245,
+     0.655
+    ],
+    [
+     0.135,
+     0.66
+    ]
+   ],
+   "background_path": "05_interiors/forgotten_museum.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_forgotten_museum.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "east_cistern",
+   "display_name": "Cisterna Leste",
+   "district": "lower",
+   "center_uv": [
+    0.705,
+    0.71
+   ],
+   "polygon_uv": [
+    [
+     0.638,
+     0.66
+    ],
+    [
+     0.71,
+     0.638
+    ],
+    [
+     0.778,
+     0.672
+    ],
+    [
+     0.775,
+     0.788
+    ],
+    [
+     0.642,
+     0.792
+    ]
+   ],
+   "background_path": "05_interiors/east_cistern.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_east_cistern.png",
+   "icon_status": "validated"
+  },
+  {
+   "id": "iron_docks",
+   "display_name": "Cais do Ferro",
+   "district": "lower",
+   "center_uv": [
+    0.885,
+    0.79
+   ],
+   "polygon_uv": [
+    [
+     0.818,
+     0.685
+    ],
+    [
+     0.9,
+     0.655
+    ],
+    [
+     0.962,
+     0.7
+    ],
+    [
+     0.96,
+     0.925
+    ],
+    [
+     0.822,
+     0.932
+    ]
+   ],
+   "background_path": "05_interiors/iron_docks.webp",
+   "background_status": "validated",
+   "icon_path": "09_ui/icon_iron_docks.png",
+   "icon_status": "validated"
+  }
+ ]
+}

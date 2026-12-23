@@ -1,0 +1,181 @@
+{
+  "_comment": "Gerado por tools/_ui_dump_to_regions.py: unidades pelo layout, caixas de texto encaixadas no glifo do PNG.",
+  "regions": {
+    "top_bar": [
+      0,
+      0,
+      1280,
+      58
+    ],
+    "comitiva": [
+      16,
+      68,
+      556,
+      140
+    ],
+    "turn_panel": [
+      560,
+      68,
+      1060,
+      140
+    ],
+    "supremas": [
+      16,
+      134,
+      188,
+      409
+    ],
+    "stage": [
+      134,
+      88,
+      1648,
+      532
+    ],
+    "hand_rail": [
+      150,
+      498,
+      1419,
+      714
+    ],
+    "end_turn": [
+      1441,
+      532,
+      1572,
+      680
+    ]
+  },
+  "units": {
+    "ally": [
+      [
+        293,
+        188,
+        443,
+        488
+      ],
+      [
+        467,
+        188,
+        617,
+        488
+      ],
+      [
+        641,
+        188,
+        791,
+        488
+      ]
+    ],
+    "enemy": [
+      [
+        980,
+        132,
+        1232,
+        488
+      ],
+      [
+        1248,
+        132,
+        1500,
+        488
+      ]
+    ]
+  },
+  "hand_cards": [
+    [
+      410,
+      512,
+      550,
+      702
+    ],
+    [
+      562,
+      512,
+      702,
+      702
+    ],
+    [
+      714,
+      510,
+      854,
+      700
+    ],
+    [
+      866,
+      512,
+      1006,
+      702
+    ],
+    [
+      1018,
+      512,
+      1158,
+      702
+    ]
+  ],
+  "focus": null,
+  "text_pairs": {
+    "nome_aliado": {
+      "rect": [
+        306,
+        425,
+        441,
+        434
+      ],
+      "kind": "corpo"
+    },
+    "estresse_meta": {
+      "rect": [
+        306,
+        427,
+        411,
+        435
+      ],
+      "kind": "corpo"
+    },
+    "hp_inimigo": {
+      "rect": [
+        1184,
+        433,
+        1208,
+        450
+      ],
+      "kind": "critico"
+    },
+    "pa_energia": {
+      "rect": [
+        87,
+        427,
+        138,
+        435
+      ],
+      "kind": "critico"
+    },
+    "titulo_turno": {
+      "rect": [
+        582,
+        79,
+        854,
+        98
+      ],
+      "kind": "corpo"
+    },
+    "custo_carta": {
+      "rect": [
+        422,
+        523,
+        443,
+        545
+      ],
+      "kind": "critico"
+    },
+    "descricao_carta": {
+      "rect": [
+        569,
+        427,
+        696,
+        435
+      ],
+      "kind": "corpo"
+    }
+  }
+}

@@ -1,0 +1,5 @@
+# PERSONAGENS 518
+32 quadros novos desenhados e inspecionados (Rinne 8, Kaelen 8, Vex 8, Sera 8 — retry autorizado por Pedro em 2026-12-16 14:53): idle_breath/idle_gaze, retornos de attack/cast/defense/ultimate/damage, victory_breath (Rinne/Kaelen/Sera) e defense_mid_close da Vex corrigido (uma adaga, capuz/máscara coerentes).
+Integração seq518/ via Sequence59 MID518 preservando duração e contato; idle_gaze518 disponível para idle secundário.
+Sera: 8/8 no retry de 2026-12-16 (folha 4x2 gerada com a prancha de referência de vizinhos reais, inspecionada célula a célula e em folha de contato com vizinhos; identidade aprovada preservada — rosto, olhos vermelhos, franja contínua, véu/manto e vestido; vitória serena distinta da exaustão; resíduo verde 0 px, transparência real 26-43%). Integrada em seq518/ no mesmo padrão MID518. O EXE/APK entregues em build/Muse518 são anteriores a estes quadros (sem reexportação; decisão de Pedro/Codex).
+Ressalvas: rinne/attack_return com escudo à direita (giro de retorno); cabeça da Rinne ~5% menor; idle Kaelen/Vex sutil.

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://build/594D11/verificacao_2212/rinne.gd" id="1"]
+
+[node name="RinneQA" type="Node"]
+script = ExtResource("1")

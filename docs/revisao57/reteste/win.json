@@ -1,0 +1,421 @@
+{
+  "all_passed": true,
+  "steps": [
+    {
+      "detail": "Forge lvl=1, Date=sera, Kaelen aff 12->37, save/load=true, vol=0.35 speed=1.8",
+      "passed": true,
+      "step": "town_build_and_datesim"
+    },
+    {
+      "detail": "Floors=8, shards=85, upgraded_by_forge=1",
+      "passed": true,
+      "step": "map_and_forge_bonus"
+    },
+    {
+      "detail": "EventView, CampfireView, ShopView e 14 streams de audio OK",
+      "passed": true,
+      "step": "rooms_and_audio"
+    },
+    {
+      "detail": "Ego OK=true, EP 7->2, Tenacity 5->1, Broken=true, CD=4",
+      "passed": true,
+      "step": "czn_ego_tenacity"
+    },
+    {
+      "detail": "DateDraw=6, enemyHP 74->50, breakdown=true, Act2Boss='Soberano do Eclipse', Act2MaxPA=4, cycle 1->2",
+      "passed": true,
+      "step": "combat_and_act2"
+    },
+    {
+      "detail": "Fenda de Obsidiana, elenco do Ato 2 e Acólito/Sentinela/Predador/Eco do Ato 1 carregados",
+      "passed": true,
+      "step": "act_visual_assets"
+    },
+    {
+      "detail": "13 eventos no pool; run_event_seen com 13 entradas zerado ao iniciar nova run",
+      "passed": true,
+      "step": "event_pool_reset"
+    },
+    {
+      "detail": "4 eventos exclusivos do Ato 2",
+      "passed": true,
+      "step": "event_act_filter"
+    },
+    {
+      "detail": "Selo de Sal: escudo por turno 3 sozinho, 7 com Rosário de Cinzas",
+      "passed": true,
+      "step": "relic_salt_seal"
+    },
+    {
+      "detail": "Coração Seco +6 PV Máx.; Estilhaço compra 0 -> 1",
+      "passed": true,
+      "step": "relic_passives"
+    },
+    {
+      "detail": "Lanterna +8 dano; Dente +4 (custo 0) / +0 (custo 2); Lágrimas cura 8/10/18",
+      "passed": true,
+      "step": "relic_combat_passives"
+    },
+    {
+      "detail": "Cálice +4 dano/turno; pesos chefe 1/2 vs 3",
+      "passed": true,
+      "step": "relic_turn_bonus"
+    },
+    {
+      "detail": "Coroa de Espinhos +2 (estresse 30) / +4 (teto) / +0 (sem relíquia)",
+      "passed": true,
+      "step": "relic_stress_scaling"
+    },
+    {
+      "detail": "Manto de Névoa escudo 2 (estresse 40) / 5 (teto) / 5 (com Selo)",
+      "passed": true,
+      "step": "relic_stress_shield"
+    },
+    {
+      "detail": "33 cartas com arte",
+      "passed": true,
+      "step": "card_art_assets"
+    },
+    {
+      "detail": "17 relíquias com ícone",
+      "passed": true,
+      "step": "relic_art_assets"
+    },
+    {
+      "detail": "8 ícones de status",
+      "passed": true,
+      "step": "status_art_assets"
+    },
+    {
+      "detail": "roundtrip=true backup=true ausente-nao-grava=true",
+      "passed": true,
+      "step": "save_integrity"
+    },
+    {
+      "detail": "Ciclo 7->8, incursões 0->1 apos tres chamadas",
+      "passed": true,
+      "step": "finish_run_once"
+    },
+    {
+      "detail": "reabriu=true resume=true ato=1 no=f1_n0 deck=15 seed=true hp=117",
+      "passed": true,
+      "step": "run_checkpoint_resume"
+    },
+    {
+      "detail": "Ecos na 1a luta=2, na 2a=2 (devem ser 2 e 2, nao 4)",
+      "passed": true,
+      "step": "breakdown_echoes"
+    },
+    {
+      "detail": "jogou=true mao=8/8 (antes 8, compra 2)",
+      "passed": true,
+      "step": "abyss_pact_hand8"
+    },
+    {
+      "detail": "derrota=true com PV=0 e inimigo em 1",
+      "passed": true,
+      "step": "echo_lethal_precedence"
+    },
+    {
+      "detail": "Espaco no Guia bloqueado=true, Esc fechou=true, previa='1 PA · KAELEN · +7 ESCUDO · +3 DANO/TURNO · REAÇ'",
+      "passed": true,
+      "step": "input_lock_and_preview"
+    },
+    {
+      "detail": "sinergia=syn_ash_oath origem=kaelen_rinne harmon=true tensao=true abertura='Harmonia: +8 Escudo no Turno 1 · Sinergia: Juramento das Cinzas · Bênção de Kaelen: +3 Dano/Escudo'",
+      "passed": true,
+      "step": "trio_synergy_origin"
+    },
+    {
+      "detail": "previa='1 PA · KAELEN · 12 DANO · QUEBRA +10 (+2⏳) · REAÇÃO 2 / → Cavaleiro Sem Nome' dano=22 contador=2 plano=[12]",
+      "passed": true,
+      "step": "card_preview_matches_execution"
+    },
+    {
+      "detail": "8 cartas em repouso, bandeja (949.0, 216.0), primeira [P: (232.0, 452.0), S: (93.0, 190.0)]",
+      "passed": true,
+      "step": "hand_eight_spacing"
+    },
+    {
+      "detail": "mao=8 setas=0->1 previa='1 PA · KAELEN · 8 DANO · REAÇÃO 2\n→ Horror' segurou=true soltou-sem-jogar=true",
+      "passed": true,
+      "step": "inspect_keyboard_and_long_press"
+    },
+    {
+      "detail": "[\"kaelen_sera\", \"rinne_vex\", \"kaelen_rinne\", \"sera_vex\", \"kaelen_vex\", \"rinne_sera\"]",
+      "passed": true,
+      "step": "six_pair_stories"
+    },
+    {
+      "detail": "cancelamento e recuo após uma sala",
+      "passed": true,
+      "step": "retreat_progress"
+    },
+    {
+      "detail": "alvo fixo, quebra evita apenas o estresse",
+      "passed": true,
+      "step": "eclipse_counterplay"
+    },
+    {
+      "detail": "[\"defend\", \"attack\", \"attack\", \"stress\"]",
+      "passed": true,
+      "step": "abyss_support"
+    },
+    {
+      "detail": "4 trios, 1280 e 1600, arte alinhada aos nomes",
+      "passed": true,
+      "step": "formation_layout"
+    },
+    {
+      "detail": "24 focos e retornos, nomes imóveis",
+      "passed": true,
+      "step": "formation_focus"
+    },
+    {
+      "detail": "3 posições, cartas da reserva, cancelamento sem escrita",
+      "passed": true,
+      "step": "trio_preview_cancel"
+    },
+    {
+      "detail": "troca na segunda posição e recarga",
+      "passed": true,
+      "step": "trio_swap_persistence"
+    },
+    {
+      "detail": "PV 116, syn_double_eclipse e bênção de Sera",
+      "passed": true,
+      "step": "trio_preview_matches_run"
+    },
+    {
+      "detail": "8 regiões distintas, arte original dos demais",
+      "passed": true,
+      "step": "rinne_atlas"
+    },
+    {
+      "detail": "15 respostas, 4 presentes e limite de inimizade",
+      "passed": true,
+      "step": "rinne_city"
+    },
+    {
+      "detail": "dor, foco, Estresse, Colapso e 2 Ecos",
+      "passed": true,
+      "step": "rinne_battle"
+    },
+    {
+      "detail": "32/32 regioes e atlas de piscadas (888.0, 888.0)",
+      "passed": true,
+      "step": "elenco_atlas_32"
+    },
+    {
+      "detail": "fallback seguro sem atlas/arquivo ausente",
+      "passed": true,
+      "step": "elenco_missing_fallback"
+    },
+    {
+      "detail": "interpolacao suave 120-220 ms nos 4 herois",
+      "passed": true,
+      "step": "elenco_transitions"
+    },
+    {
+      "detail": "Colapso mantém prioridade 100 nos 4 protagonistas",
+      "passed": true,
+      "step": "elenco_collapse_priority"
+    },
+    {
+      "detail": "Reconstrucao Mental restaura Kaelen, Sera e Vex com happy e retorno ao repouso",
+      "passed": true,
+      "step": "elenco_recovery"
+    },
+    {
+      "detail": "60/60 escolhas com mood valido + reacao ativa na Cidade",
+      "passed": true,
+      "step": "elenco_city_dialogues"
+    },
+    {
+      "detail": "16 reacoes mapeadas + clique de presente real na Vex",
+      "passed": true,
+      "step": "elenco_city_gifts"
+    },
+    {
+      "detail": "42 selecoes rapidas em Cidade e Formacao sem acumulo de tweens",
+      "passed": true,
+      "step": "elenco_rapid_selection"
+    },
+    {
+      "detail": "fases proprias, ciclo completo de piscada e pausa invisivel",
+      "passed": true,
+      "step": "elenco_living_anim_pause"
+    },
+    {
+      "detail": "Movimento Reduzido congela respiracao/piscada mantendo expressoes",
+      "passed": true,
+      "step": "elenco_reduced_motion"
+    },
+    {
+      "detail": "Praca usa apresentacoes vivas e atualiza reacoes dos pares",
+      "passed": true,
+      "step": "elenco_square_pair_moods"
+    },
+    {
+      "detail": "5 ciclos Cidade/Esquadrao/Combate: orfaos antes=0 depois=0",
+      "passed": true,
+      "step": "elenco_scene_churn_leaks"
+    },
+    {
+      "detail": "settings_path=user://selftest_settings.json, settings.json real preservado",
+      "passed": true,
+      "step": "anim_settings_isolation"
+    },
+    {
+      "detail": "1 e 8 cartas com foco nas pontas dentro da bandeja (1280x720 e 960x540)",
+      "passed": true,
+      "step": "anim_hand_1_and_8_edges"
+    },
+    {
+      "detail": "UIDs 24!=25, no remanescente reutilizado=true, compra meio-turno isolada=true",
+      "passed": true,
+      "step": "anim_uid_reflow_and_midturn_draw"
+    },
+    {
+      "detail": "PA=0 recusa sem mutar estado nem disparar acao do heroi",
+      "passed": true,
+      "step": "anim_insufficient_energy"
+    },
+    {
+      "detail": "categorias=[\"attack\", \"aoe\", \"defense\", \"support\"] exaustao=true fila_drenada=true",
+      "passed": true,
+      "step": "anim_play_categories_and_dest"
+    },
+    {
+      "detail": "discard_sweep=true reshuffle=true drenado=true",
+      "passed": true,
+      "step": "anim_end_turn_discard_and_reshuffle"
+    },
+    {
+      "detail": "curvas distintas R/S/V/K + hover mesmo dono estavel + respiracao continua",
+      "passed": true,
+      "step": "anim_hero_acting_and_same_owner_hover"
+    },
+    {
+      "detail": "bloqueio=true perda_pv=true estresse_alvo=true",
+      "passed": true,
+      "step": "anim_block_hp_stress_reactions"
+    },
+    {
+      "detail": "colapso=100 + reconstrucao com estado recovery e happy",
+      "passed": true,
+      "step": "anim_collapse_recovery_priority"
+    },
+    {
+      "detail": "vitoria durante card_fly limpa hover e press sem travar",
+      "passed": true,
+      "step": "anim_victory_defeat_mid_flight"
+    },
+    {
+      "detail": "Combate phase=reduced + SquadFormation sem slide/fantasma/zoom",
+      "passed": true,
+      "step": "anim_reduced_motion_battle_and_squad"
+    },
+    {
+      "detail": "spam de foco/cancelamento/alvo invalido: orfaos antes=0 depois=0",
+      "passed": true,
+      "step": "anim_rapid_spam_and_cancel"
+    },
+    {
+      "detail": "[[7, 3, 1, 0, 5], [7, 3, 1, 0, 5]]",
+      "passed": true,
+      "step": "fx_rng"
+    },
+    {
+      "detail": "PV 120 / 115 / 107, origem true, inicial true, intermediário true, final true",
+      "passed": true,
+      "step": "fx_contacts"
+    },
+    {
+      "detail": "Prévia longa preserva mão, PA, descarte e PV",
+      "passed": true,
+      "step": "fx_cancel"
+    },
+    {
+      "detail": "Derrota durante voo sem retenção da carta",
+      "passed": true,
+      "step": "fx_defeat"
+    },
+    {
+      "detail": "focus_border=(672.0, 1008.0) foil_mask=(672.0, 1008.0) deny_cost=(128.0, 128.0) (centro transparente)",
+      "passed": true,
+      "step": "art54_materials_loaded_and_alpha"
+    },
+    {
+      "detail": "Suprema Rinne fallback key=aegis ok=true escudo 0->28 folhas=1",
+      "passed": true,
+      "step": "art54_missing_assets_safe"
+    },
+    {
+      "detail": "52052={mudo,som,cheio,def}: [7, 3, 1, 0, 5]",
+      "passed": true,
+      "step": "art54_audio_seed_determinism"
+    },
+    {
+      "detail": "trajetoria/dissolucao de descarte preservou PV e Encerrar Turno=true",
+      "passed": true,
+      "step": "art54_discard_avoids_protected_ui"
+    },
+    {
+      "detail": "10 ciclos com som ativo: orfaos antes=0 depois=0 playbacks=false",
+      "passed": true,
+      "step": "art54_scene_churn_audio_active_leaks"
+    },
+    {
+      "detail": "ego_rinne key=ego_rinne frames=6 folhas=1 escudo 0->28",
+      "passed": true,
+      "step": "int55_ego_rinne_real_sheet"
+    },
+    {
+      "detail": "5 folhas=6q:true voo_dispatch=true contato=true",
+      "passed": true,
+      "step": "int55_card54_sheets_and_dispatch"
+    },
+    {
+      "detail": "rigs=true poses={ \"rinne\": 5, \"kaelen\": 5, \"sera\": 5, \"vex\": 5 }",
+      "passed": true,
+      "step": "int55_four_heroes_rig_and_poses"
+    },
+    {
+      "detail": "Sera Layer_torso restore_cloak=true",
+      "passed": true,
+      "step": "ref56_sera_restore_cloak_active"
+    },
+    {
+      "detail": "Sera Layer_head source_art=true",
+      "passed": true,
+      "step": "sera_face_detail"
+    },
+    {
+      "detail": "cutin_above=true ego_delay=0.52s",
+      "passed": true,
+      "step": "ref56_cutin_above_sheet_and_separated"
+    },
+    {
+      "detail": "exp dark=1.44>bright=1.12 unavail_a=0.86 desat=0.45->0.00",
+      "passed": true,
+      "step": "ref57_card_lighting_and_composition"
+    },
+    {
+      "detail": "draw_dur=0.28 sheen=1.00 hov_scale=1.10",
+      "passed": true,
+      "step": "ref57_card_animations_cycle"
+    },
+    {
+      "detail": "hitstop normal=0.038s reduced=0.000s curves_distinct=true",
+      "passed": true,
+      "step": "ref58_hitstop_and_hero_curves"
+    },
+    {
+      "detail": "custom f1/f2 + contact + fallback=true",
+      "passed": true,
+      "step": "ref58_extensible_sequence_contract"
+    }
+  ],
+  "version": 2
+}

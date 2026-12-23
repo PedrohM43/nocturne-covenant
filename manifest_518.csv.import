@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ds6oynftup242"
+
+[deps]
+
+files=["res://manifest_518.caminho.translation", "res://manifest_518.categoria.translation", "res://manifest_518.personagem.translation", "res://manifest_518.resolucao.translation", "res://manifest_518.origem.translation", "res://manifest_518.quadros.translation", "res://manifest_518.integracao.translation", "res://manifest_518.validacao.translation"]
+
+source_file="res://manifest_518.csv"
+dest_files=["res://manifest_518.caminho.translation", "res://manifest_518.categoria.translation", "res://manifest_518.personagem.translation", "res://manifest_518.resolucao.translation", "res://manifest_518.origem.translation", "res://manifest_518.quadros.translation", "res://manifest_518.integracao.translation", "res://manifest_518.validacao.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
