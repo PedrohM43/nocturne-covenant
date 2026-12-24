@@ -14,8 +14,40 @@ var settings_path: String = SETTINGS_PATH
 var cycle: int = 1
 var runs_completed: int = 0
 var runs_won: int = 0
+# Campo opcional. Campanhas anteriores mantêm o acesso direto à cidade.
+var prologue_stage: String = ""
+# Só a retirada ou a derrota na escada deixa essa volta pendente na cidade.
+const SENTINEL_RETRY := "sentinel_retry"
+# A ordem pertence à campanha. Só a primeira volta a Véspera interrompe o mapa.
+const FIRST_VISIT := ["tavern", "tower", "order", "report", "nina", "forge", "garden", "passage"]
+const AFTER_ORDER := ["report", "nina", "forge", "garden"]
+const WATCH_ORDERS := ["guard", "archive"]
+var watch_order: String = ""
+# "" antes da Forja, "lit" à espera do combate, "seen" após o encontro.
+# A contagem de vidros pertence à luta, que sempre recomeça na entrada da sala.
+var lantern_stage: String = ""
+var lantern_reply: String = ""
+# A ordem da cidade é parte da campanha. Nenhuma sala ou recurso fica no conselho.
+const COUNCIL_STEPS := ["brief", "order", "answer", "note", "sealed"]
+const WATCH_PLANS := ["escort", "windows"]
+var council_stage := ""
+var watch_plan := ""
+# A cozinha é uma lembrança da campanha. O canal sorteado continua sendo outra sala.
+const CISTERN_STEPS := ["glass", "supper", "signal", "voice", "name", "flood"]
+const CISTERN_FLOOR := 4
+var cistern_stage := ""
+const WITNESS_STEPS := ["table", "score", "receipt", "both", "match", "people", "cuff", "blue"]
+const WITNESS_FLOOR := 5
+var witness_stage := ""
+var witness_first := ""
+# A conversa começa na taverna. Entre o toque do sino e a praia, o jogador retoma a expedição.
+const TAVERN_STEPS := ["arrival", "thread", "name", "ring"]
+const BEACH_STEPS := ["sand", "star", "question", "answer"]
+const TIDE_REPLIES := ["say", "show"]
+var tide_stage := ""
+var tide_reply := ""
 var beacon_hope: int = 45
-var memory_ash: int = 45 # Recurso para construir e evoluir Kurogane
+var memory_ash: int = 45 # Recurso para construir e evoluir Véspera
 var buildings: Dictionary = {}
 var potentials: Dictionary = {} # char_id -> nivel de potencial desbloqueado (0..3)
 var battle_speed: float = 1.0 # 1.0x ou 1.8x estilo CZN
@@ -497,6 +529,17 @@ func _new_campaign_id() -> String:
 
 
 func reset_campaign() -> void:
+	prologue_stage = ""
+	watch_order = ""
+	lantern_stage = ""
+	lantern_reply = ""
+	council_stage = ""
+	watch_plan = ""
+	cistern_stage = ""
+	witness_stage = ""
+	witness_first = ""
+	tide_stage = ""
+	tide_reply = ""
 	campaign_id = _new_campaign_id()
 	save_seq = 0
 	cycle = 1
@@ -580,13 +623,15 @@ func reset_campaign() -> void:
 # 5.93.1 (D04/D05): Novo Jogo transacional. Se a gravacao falhar, a campanha
 # anterior continua valendo em memoria e no disco; nada e anunciado como
 # apagado sem ter sido gravado. Save de versao futura nunca e sobrescrito.
-func start_new_campaign() -> bool:
+func start_new_campaign(with_prologue: bool = false) -> bool:
 	if save_future_version:
 		save_error = "Este progresso foi gravado por uma versão mais nova do jogo. Atualize o jogo; nada foi apagado."
 		return false
 	var had_save := has_save
 	var snapshot := _serialize_campaign() if had_save else {}
 	reset_campaign()
+	if with_prologue:
+		prologue_stage = "kitchen"
 	if save_game(true):
 		return true
 	if had_save:
@@ -791,7 +836,203 @@ func calculate_expected_max_hp(trio: Array = selected_squad) -> int:
 	return 110 + int(aff_sum / 6) + get_building_level("beacon_tower") * 14
 
 
+func can_retry_sentinel() -> bool:
+	return prologue_stage == SENTINEL_RETRY and not run_active and run_resume.is_empty() \
+			and watch_order.is_empty() and runs_won == 0
+
+
 func start_new_run() -> bool:
+	if can_retry_sentinel():
+		# O mesmo caminho serve para o resumo e para a expedição após a cidade.
+		# Se a entrada falhar, mantenha a campanha entre incursões, sem inventar
+		# uma sala no próximo salvamento de opções ou de formação.
+		var city := _serialize_campaign().duplicate(true)
+		city["save_seq"] = save_seq
+		if _enter_sentinel():
+			return true
+		run_active = false
+		_room_entry_city.clear()
+		_apply_save_dict(city)
+		return false
+	if in_prologue_battle():
+		return false
+	_prepare_run()
+	return save_game()
+
+
+func enter_prologue_battle() -> bool:
+	if run_active or prologue_stage not in ["kitchen", "shore", "street"]:
+		return false
+	return _enter_sentinel()
+
+
+func _enter_sentinel() -> bool:
+	# Gravar a entrada diretamente, sem um checkpoint intermediário no mapa.
+	_prepare_run()
+	prologue_stage = "sentinel"
+	return enter_map_node(String(available_node_ids[available_node_ids.size() / 2]))
+
+
+func first_visit_pending() -> bool:
+	return prologue_stage in FIRST_VISIT
+
+
+func first_visit_available() -> bool:
+	if not first_visit_pending() or not run_active or current_act != 1 or not last_room_cleared:
+		return false
+	if prologue_stage == "passage":
+		return lantern_stage == "lit" and watch_order in WATCH_ORDERS
+	return current_floor == 1 and not run_pending_act2
+
+
+func can_visit_forge() -> bool:
+	# Ponto opcional para uma partida gravada entre Nina e a segunda sala na versão anterior.
+	return prologue_stage == "recorded" and watch_order in WATCH_ORDERS and lantern_stage.is_empty() \
+			and run_active and current_act == 1 and current_floor == 1 and last_room_cleared \
+			and runs_completed == 0 and not run_pending_act2
+
+
+func council_pending() -> bool:
+	return council_stage in COUNCIL_STEPS and prologue_stage == "recorded" \
+			and lantern_stage == "seen" and watch_order in WATCH_ORDERS
+
+
+func can_visit_council() -> bool:
+	# Campanhas da versão da Forja chegam aqui com a janela já registrada.
+	return council_stage.is_empty() and prologue_stage == "recorded" and lantern_stage == "seen" \
+			and watch_order in WATCH_ORDERS and run_active and current_act == 1 \
+			and last_room_cleared and not run_pending_act2 and not current_node_id.is_empty()
+
+
+func council_available() -> bool:
+	return council_pending() and run_active and current_act == 1 and last_room_cleared \
+			and not current_node_id.is_empty()
+
+
+func _has_cistern_lead() -> bool:
+	return council_stage == "done" and watch_plan in WATCH_PLANS and prologue_stage == "recorded" \
+			and lantern_stage == "seen" and watch_order in WATCH_ORDERS
+
+
+func cistern_pending() -> bool:
+	return cistern_stage in CISTERN_STEPS and _has_cistern_lead()
+
+
+func _interlude_room(room: Dictionary, floor_number: int, pending: bool, minimum: int) -> bool:
+	return floor_number >= minimum and int(room.get("floor", 0)) == floor_number \
+			and room.get("cleared", false) and (room.get("type", "") == "boss") == pending
+
+
+func _interlude_stop(minimum: int) -> bool:
+	return run_active and current_act == 1 and last_room_cleared and squad_hp > 0 \
+			and _interlude_room(get_node_by_id(current_node_id), current_floor, run_pending_act2, minimum)
+
+
+func _matches_interlude(resume: Dictionary, minimum: int) -> bool:
+	if int(resume.get("act", 0)) != 1 or not resume.get("last_room_cleared", false) or int(resume.get("squad_hp", 0)) <= 0:
+		return false
+	for row in resume.get("map", []):
+		for room in row:
+			if room.id == resume.node:
+				return _interlude_room(room, int(resume.floor), bool(resume.pending_act2), minimum)
+	return false
+
+
+func cistern_available() -> bool:
+	return cistern_pending() and _interlude_stop(CISTERN_FLOOR)
+
+
+func mark_cistern_entrance() -> void:
+	# Tanto o término da sala quanto um conselho tardio gravam a entrada no mesmo checkpoint.
+	if cistern_stage.is_empty() and _has_cistern_lead() and _interlude_stop(CISTERN_FLOOR):
+		cistern_stage = "glass"
+
+
+func witness_pending() -> bool:
+	return witness_stage in WITNESS_STEPS and cistern_stage == "done" and _has_cistern_lead()
+
+
+func witness_available() -> bool:
+	return witness_pending() and _interlude_stop(WITNESS_FLOOR)
+
+
+func mark_witness_entrance() -> void:
+	if witness_stage.is_empty() and cistern_stage == "done" and _has_cistern_lead() and _interlude_stop(WITNESS_FLOOR):
+		witness_stage = "table"
+		witness_first = ""
+
+
+func _has_tide_lead() -> bool:
+	return witness_stage == "done" and cistern_stage == "done" and _has_cistern_lead()
+
+
+func tide_pending() -> bool:
+	return (tide_stage in TAVERN_STEPS or tide_stage in BEACH_STEPS) and _has_tide_lead()
+
+
+func tide_available() -> bool:
+	return tide_pending() and _interlude_stop(WITNESS_FLOOR) \
+			and (tide_stage in TAVERN_STEPS or run_pending_act2)
+
+
+func mark_tide_entrance() -> void:
+	if not _has_tide_lead() or not _interlude_stop(WITNESS_FLOOR):
+		return
+	if tide_stage.is_empty():
+		tide_stage = "arrival"
+		tide_reply = ""
+	elif tide_stage == "trail" and run_pending_act2:
+		tide_stage = "sand"
+
+
+func _read_tide(d: Dictionary) -> void:
+	tide_stage = ""
+	tide_reply = ""
+	if not _has_tide_lead():
+		return
+	var at_stop := _matches_interlude(run_resume, WITNESS_FLOOR)
+	var at_sea := at_stop and bool(run_resume.get("pending_act2", false))
+	var step := String(d.get("tide_stage", ""))
+	var reply := String(d.get("tide_reply", ""))
+	# Nunca reabrir uma cena por cima de uma sala em andamento. Preservar escolhas entre ciclos.
+	if step == "done" or step == "trail":
+		tide_stage = "sand" if step == "trail" and at_sea else step
+	elif not at_stop:
+		return
+	elif step in TAVERN_STEPS:
+		tide_stage = step if step != "ring" or reply in TIDE_REPLIES else "name"
+	elif step in BEACH_STEPS and reply in TIDE_REPLIES:
+		tide_stage = step if at_sea else "trail"
+	else:
+		# Checkpoint da edição anterior que terminava no bilhete azul.
+		tide_stage = "arrival"
+	if reply in TIDE_REPLIES and tide_stage not in ["arrival", "thread", "name"]:
+		tide_reply = reply
+
+
+func in_lantern_battle() -> bool:
+	return lantern_stage == "lit" and prologue_stage == "recorded" and watch_order in WATCH_ORDERS \
+			and run_active and current_act == 1 and not last_room_cleared and not run_pending_act2 \
+			and get_node_by_id(current_node_id).get("type", "") in ["combat", "elite", "boss"]
+
+
+func _matches_passage(resume: Dictionary) -> bool:
+	if lantern_stage != "lit" or int(resume.get("act", 0)) != 1 or not resume.get("last_room_cleared", false):
+		return false
+	for row in resume.get("map", []):
+		for room in row:
+			if room.id == resume.get("node", ""):
+				return room.type in ["combat", "elite", "boss"] and room.cleared \
+						and int(room.floor) == int(resume.floor) and (room.type == "boss") == bool(resume.get("pending_act2", false))
+	return false
+
+
+func in_prologue_battle() -> bool:
+	return prologue_stage == "sentinel" and run_active and current_act == 1 \
+		and current_floor == 1 and not last_room_cleared
+
+
+func _prepare_run() -> void:
 	run_active = true
 	current_act = 1
 	# QA: esquadrao forcado pela CLI, senao vale o que veio do save.
@@ -854,7 +1095,6 @@ func start_new_run() -> bool:
 	for node in map_floors[0]:
 		available_node_ids.append(String(node["id"]))
 	_capture_checkpoint()
-	return save_game()
 
 
 func advance_to_act_2() -> bool:
@@ -941,6 +1181,10 @@ func complete_current_node() -> bool:
 	available_node_ids.clear()
 	for nxt in n["next"]:
 		available_node_ids.append(String(nxt))
+	if n.get("type", "") != "boss":
+		mark_cistern_entrance()
+		mark_witness_entrance()
+		mark_tide_entrance()
 	# Ganho da sala e avanco do mapa entram no mesmo commit.
 	return save_checkpoint()
 
@@ -973,6 +1217,8 @@ func finish_run(won: bool, retreated: bool = false) -> bool:
 	# D03: recuar de sala nao concluida desfaz ganhos persistentes dela.
 	if retreated and not won:
 		abandon_unfinished_room()
+	if prologue_stage == "sentinel":
+		prologue_stage = SENTINEL_RETRY if not won and in_prologue_battle() else ""
 	_room_entry_city.clear()
 	run_active = false
 	# Cancelar uma saída sem concluir sala não renova ações nem dá presentes.
@@ -1486,6 +1732,17 @@ func _normalize_run_dict(r: Dictionary) -> Dictionary:
 func _serialize_campaign() -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
+		"prologue_stage": prologue_stage,
+		"watch_order": watch_order,
+		"lantern_stage": lantern_stage,
+		"lantern_reply": lantern_reply,
+		"council_stage": council_stage,
+		"watch_plan": watch_plan,
+		"cistern_stage": cistern_stage,
+		"witness_stage": witness_stage,
+		"witness_first": witness_first,
+		"tide_stage": tide_stage,
+		"tide_reply": tide_reply,
 		"campaign_id": campaign_id,
 		"save_seq": save_seq + 1,
 		"cycle": cycle,
@@ -1895,6 +2152,13 @@ func _dict_of(v: Variant) -> Dictionary:
 # Normaliza o que veio do disco: tipo, faixa e IDs validos. Save de versao 2
 # continua valendo, e save sem "version" e tratado como 1.
 func _apply_save_dict(d: Dictionary) -> void:
+	prologue_stage = String(d.get("prologue_stage", ""))
+	watch_order = String(d.get("watch_order", ""))
+	if watch_order not in WATCH_ORDERS:
+		watch_order = ""
+	lantern_stage = String(d.get("lantern_stage", ""))
+	if watch_order.is_empty() or lantern_stage not in ["lit", "seen"] or prologue_stage not in ["recorded", "passage"]:
+		lantern_stage = ""
 	campaign_id = String(d.get("campaign_id", ""))
 	if campaign_id == "":
 		campaign_id = _new_campaign_id()
@@ -1982,4 +2246,68 @@ func _apply_save_dict(d: Dictionary) -> void:
 		var normalized := _normalize_run_dict(run_src)
 		if not normalized.is_empty():
 			run_resume = normalized
+	# Uma marca incompatível não deve sequestrar uma sala, uma campanha
+	# posterior ou uma ordem que já foi dada. Saves antigos não a têm.
+	if prologue_stage == SENTINEL_RETRY and (not run_src.is_empty() or not watch_order.is_empty() or runs_won > 0):
+		prologue_stage = "recorded" if not watch_order.is_empty() else ""
+	if run_resume.is_empty() and prologue_stage in ["sentinel", "lucia"]:
+		prologue_stage = ""
+	if prologue_stage == "passage":
+		# Uma pista inválida não sequestra a retomada da sala ou a escolha de ato.
+		if not _matches_passage(run_resume):
+			prologue_stage = "recorded" if not watch_order.is_empty() else ""
+	elif first_visit_pending():
+		# Um bloco antigo ou de outra sala nunca deve voltar à posse por engano.
+		if int(run_resume.get("act", 0)) != 1 or int(run_resume.get("floor", 0)) != 1 \
+				or not run_resume.get("last_room_cleared", false) or run_resume.get("pending_act2", false):
+			prologue_stage = ""
+			watch_order = ""
+		elif prologue_stage in AFTER_ORDER and watch_order.is_empty():
+			prologue_stage = "order"
+		elif prologue_stage not in AFTER_ORDER:
+			watch_order = ""
+	lantern_reply = String(d.get("lantern_reply", ""))
+	if (prologue_stage != "passage" and lantern_stage != "seen") or lantern_reply not in ["touch", watch_order]:
+		lantern_reply = ""
+	council_stage = String(d.get("council_stage", ""))
+	watch_plan = String(d.get("watch_plan", ""))
+	if lantern_stage != "seen" or prologue_stage != "recorded" or watch_order.is_empty():
+		council_stage = ""
+	elif council_stage != "done":
+		# Só retomar em uma sala já liquidada. Nunca interromper a entrada de uma luta.
+		if not council_pending() or int(run_resume.get("act", 0)) != 1 \
+				or not run_resume.get("last_room_cleared", false) or String(run_resume.get("node", "")).is_empty():
+			council_stage = ""
+		elif council_stage in ["answer", "note", "sealed"] and watch_plan not in WATCH_PLANS:
+			council_stage = "order"
+	elif watch_plan not in WATCH_PLANS:
+		council_stage = ""
+	if council_stage in ["", "brief", "order"]:
+		watch_plan = ""
+	cistern_stage = String(d.get("cistern_stage", ""))
+	if not _has_cistern_lead():
+		cistern_stage = ""
+	elif cistern_stage != "done":
+		# Um mapa da versão anterior já no andar 4 também pode entrar. Não faça
+		# isso no meio de uma sala, na cidade ou no Ato 2, nem invente progresso.
+		if not _matches_interlude(run_resume, CISTERN_FLOOR):
+			cistern_stage = ""
+		elif cistern_stage not in CISTERN_STEPS:
+			cistern_stage = "glass"
+	# Nunca trocar a entrada de uma sala pela taverna. A pausa de um save anterior
+	# depois da Cisterna também permite começar pelos dois livros.
+	witness_stage = String(d.get("witness_stage", ""))
+	witness_first = String(d.get("witness_first", ""))
+	if cistern_stage != "done":
+		witness_stage = ""
+	elif witness_stage != "done":
+		if not _matches_interlude(run_resume, WITNESS_FLOOR):
+			witness_stage = ""
+		elif witness_stage in ["score", "receipt"]:
+			witness_first = witness_stage
+		elif witness_stage not in WITNESS_STEPS or witness_first not in ["score", "receipt"]:
+			witness_stage = "table"
+	if witness_stage in ["", "table"] or witness_first not in ["score", "receipt"]:
+		witness_first = ""
+	_read_tide(d)
 

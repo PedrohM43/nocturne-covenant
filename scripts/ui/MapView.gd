@@ -3,6 +3,14 @@ extends Control
 signal node_selected(node_id: String)
 
 var map_canvas: Control
+const WatchJournal := preload("res://scripts/ui/WatchJournal.gd")
+var journal: WatchJournal
+var journal_button: Button
+var page_button: Button
+var forge_button: Button
+var council_button: Button
+var map_heading: Label
+const EXPEDITION_TITLE := "MAPA DA ESPIRAL     ·     Escolha a próxima sala"
 var node_positions: Dictionary = {}
 var _screenshot_done: bool = false
 var _frame_cnt: int = 0
@@ -12,6 +20,82 @@ var _avail_buttons529: Array = []
 
 func _ready() -> void:
 	_build_ui()
+
+
+func _toggle_journal() -> void:
+	journal.visible = not journal.visible
+	map_canvas.visible = not journal.visible
+	journal_button.text = "Voltar ao mapa" if journal.visible else "Caderno do Vigia"
+	map_heading.text = "VÉSPERA     ·     Anotações do Vigia" if journal.visible else _map_title()
+	if page_button != null:
+		page_button.visible = journal.visible
+	if forge_button != null:
+		forge_button.visible = not journal.visible
+	if council_button != null:
+		council_button.visible = not journal.visible
+	AudioManager.play("card_draw", 0.0)
+
+
+func _map_title() -> String:
+	if GameState.current_act == 1 and GameState.lantern_stage == "lit":
+		return "LANTERNA DE ALDEN     ·     No próximo combate, cada carta acende um vidro."
+	if GameState.current_act == 1 and GameState.lantern_stage == "seen":
+		if GameState.can_visit_council():
+			return "VÉSPERA     ·     O conselho aguarda sua ordem"
+		if GameState.council_stage == "done":
+			if GameState.tide_stage == "trail":
+				return "O SAPATO ESQUERDO     ·     O sino responde na Fenda"
+			if GameState.tide_stage == "done":
+				return "ECOS DA MARÉ ZERO     ·     O desenho está no caderno"
+			if GameState.witness_stage == "done":
+				return "A TESTEMUNHA     ·     O bilhete de Sera está no caderno"
+			if GameState.cistern_stage == "done":
+				return "CISTERNA DOS ECOS     ·     Taverna após o 5º andar"
+			var route := "Famílias na taverna" if GameState.watch_plan == "escort" else "Vigília nas janelas"
+			return route + "     ·     Cisterna após o 4º andar"
+		return "MAPA DA ESPIRAL     ·     Pista anotada no caderno do Vigia"
+	return EXPEDITION_TITLE
+
+
+func _flip_page() -> void:
+	page_button.text = journal.next_page()
+	AudioManager.play("card_draw", 0.0)
+
+
+func _visit_council() -> void:
+	if not GameState.can_visit_council():
+		return
+	council_button.disabled = true
+	GameState.council_stage = "brief"
+	GameState.save_checkpoint()
+	get_tree().change_scene_to_file("res://scenes/Council.tscn")
+
+
+func _visit_forge() -> void:
+	if not GameState.can_visit_forge():
+		return
+	forge_button.disabled = true
+	GameState.prologue_stage = "forge"
+	GameState.save_checkpoint()
+	get_tree().change_scene_to_file("res://scenes/FirstOrder.tscn")
+
+
+func _map_button(bar: HBoxContainer, caption: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = caption
+	b.custom_minimum_size = Vector2(178, 34)
+	b.add_theme_font_override("font", ThemeUI.body_font())
+	b.add_theme_font_size_override("font_size", 19)
+	ThemeUI.style_button(b, Color("1c2333"), Color("ba945e"))
+	b.pressed.connect(action)
+	bar.add_child(b)
+	return b
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if journal != null and journal.visible and event.is_action_pressed("ui_cancel"):
+		_toggle_journal()
+		get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
@@ -93,6 +177,12 @@ func _build_ui() -> void:
 
 	var mhdr := Label.new()
 	mhdr.text = "MAPA DA ESPIRAL (ESCOLHA A PRÓXIMA SALA — DO ANDAR 1 AO CHEFE)"
+	var has_journal := GameState.prologue_stage == "recorded" and GameState.watch_order in GameState.WATCH_ORDERS
+	if has_journal:
+		map_heading = mhdr
+		mhdr.text = _map_title()
+	elif GameState.prologue_stage == "recorded" and GameState.runs_completed == 0 and GameState.current_act == 1 and GameState.current_floor == 1:
+		mhdr.text = "MARGEM DO MAPA     •     Lúcia, do forno. Duas pontas queimadas, pela metade."
 	mhdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mhdr.add_theme_font_size_override("font_size", 15)
 	mhdr.add_theme_color_override("font_color", UITokens.TEXT_2)
@@ -103,6 +193,19 @@ func _build_ui() -> void:
 	map_canvas.draw.connect(_draw_map_edges)
 	map_canvas.resized.connect(_layout_map_nodes)
 	mvb.add_child(map_canvas)
+	if has_journal:
+		if GameState.can_visit_forge():
+			forge_button = _map_button(mhdr_row, "Visitar a Forja", _visit_forge)
+		if GameState.can_visit_council():
+			council_button = _map_button(mhdr_row, "Reunir conselho", _visit_council)
+		journal = WatchJournal.new()
+		journal.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		journal.hide()
+		mvb.add_child(journal)
+		if not GameState.lantern_stage.is_empty():
+			page_button = _map_button(mhdr_row, journal.next_title(), _flip_page)
+			page_button.hide()
+		journal_button = _map_button(mhdr_row, "Caderno do Vigia", _toggle_journal)
 
 	# Painel Lateral: Esquadrao + Estresse + Legenda
 	var side := PanelContainer.new()

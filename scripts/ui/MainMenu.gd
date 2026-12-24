@@ -7,25 +7,33 @@ var menu_shade: ColorRect
 var confirm_body: Label
 var status_lbl: Label
 var _navigating: bool = false # 5.93.1 (D07)
-var _card530: PanelContainer
-var _vb530: VBoxContainer
+const Shore := preload("res://scripts/ui/TitleShore.gd")
+var _coast: Shore
+var _choices: VBoxContainer
+var _new: Button
+var _options: Button
+var _start: Button
+var _save_options: Button
+var _guide: Button
+var _cancel: Button
+var _help_close: Button
+var _instructions: RichTextLabel
+var _from_options := false
 
 
 func _ready() -> void:
 	_build_ui()
-	_animate_entrance530()
+	_animate_entrance()
 	if GameState.cli_menu_options:
-		menu_shade.visible = true
-		options_panel.visible = true
+		_show_options()
 	elif GameState.cli_menu_help:
-		menu_shade.visible = true
-		help_panel.visible = true
+		_show_help(false)
 	elif GameState.cli_menu_confirm:
-		confirm_body.text = "Isso apaga o progresso atual (Ciclo %d, %d incursões, %d vitórias) e reinicia os laços na Cidade-Farol. Não há como voltar atrás." % [
-			GameState.cycle, GameState.runs_completed, GameState.runs_won
-		]
-		menu_shade.visible = true
-		confirm_panel.visible = true
+		_show_confirm()
+	elif GameState.cli_focus_qa and not _new.disabled:
+		_new.grab_focus()
+	else:
+		_start.grab_focus()
 	# Se iniciado com --screenshot ou --self-test, redireciona para a cena apropriada
 	if GameState.cli_qa_step != "":
 		call_deferred("_run_qa_harness")
@@ -166,225 +174,158 @@ func _handle_cli_automation() -> void:
 		get_tree().change_scene_to_file("res://scenes/SelfTestRunner.tscn")
 
 
+func _checkpoint_title() -> String:
+	var phase := GameState.prologue_stage
+	if not GameState.has_resume():
+		match phase:
+			"kitchen": return "Prólogo    ·    A última chama"
+			"shore": return "Prólogo    ·    Praia das Cinzas"
+			"street": return "Prólogo    ·    A rua repetida"
+			GameState.SENTINEL_RETRY: return "Véspera    ·    A escada do cais"
+		return "Véspera    ·    Ciclo %d" % GameState.cycle
+	if GameState.tide_pending():
+		return "Capítulo I    ·    " + ("Na praia" if GameState.tide_stage in GameState.BEACH_STEPS else "O sapato esquerdo")
+	if GameState.witness_pending():
+		return "Capítulo I    ·    A testemunha"
+	if GameState.cistern_pending():
+		return "Capítulo I    ·    A Cisterna dos Ecos"
+	if GameState.council_pending():
+		return "Capítulo I    ·    Quem fica"
+	if GameState.first_visit_pending():
+		var section := GameState.watch_order if phase == "report" else phase
+		var place := String(preload("res://scripts/ui/FirstVisitText.gd").TITLES.get(section, "A primeira ordem"))
+		return ("Capítulo I" if phase in ["nina", "forge", "garden", "passage"] else "Véspera") + "    ·    " + place
+	if phase == "lucia":
+		return "Prólogo    ·    O forno de Véspera"
+	if phase == "sentinel":
+		return "Prólogo    ·    Sentinela Oca"
+	var cp: Dictionary = GameState.run_resume
+	if bool(cp.get("pending_act2", false)):
+		return "Ato 1 concluído    ·    Escolha do Ato 2"
+	var level := int(cp.get("floor",0))
+	if String(cp.get("node","")).is_empty() or bool(cp.get("last_room_cleared",false)):
+		level += 1
+	return "Expedição    ·    Ato %d    ·    Andar %d" % [int(cp.get("act",1)),clampi(level,1,8)]
+
+
 func _build_ui() -> void:
-	var bg := TextureRect.new()
-	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	# 5.39: primeira impressao com a pintura atual de Vespa (master 5.21A).
-	bg.texture = ThemeUI.load_tex_safe("res://assets/city/02_city_master/city_vespera_clean.webp")
-	add_child(bg)
-
-	var shade := ColorRect.new()
-	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	shade.color = Color(0.030, 0.034, 0.052, 0.46)
-	add_child(shade)
-	# 5.23: menu vivo — brasas/cinzas ascendentes discretas e respiracao
-	# lenta do fundo (profundidade sem distrair dos botoes).
-	if not GameState.reduced_motion:
-		bg.pivot_offset = Vector2(640, 360)
-		var breathe := create_tween().set_loops()
-		breathe.tween_property(bg, "scale", Vector2(1.035, 1.035), 14.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		breathe.tween_property(bg, "scale", Vector2.ONE, 14.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		var embers := CPUParticles2D.new()
-		embers.amount = 42
-		embers.lifetime = 7.0
-		embers.preprocess = 7.0
-		embers.position = Vector2(640, 740)
-		embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-		embers.emission_rect_extents = Vector2(660, 8)
-		embers.direction = Vector2(0, -1)
-		embers.spread = 14.0
-		embers.gravity = Vector2(6, -14)
-		embers.initial_velocity_min = 16.0
-		embers.initial_velocity_max = 42.0
-		embers.scale_amount_min = 1.2
-		embers.scale_amount_max = 2.8
-		embers.color = Color(1.0, 0.72, 0.38, 0.5)
-		add_child(embers)
-
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	add_child(center)
-
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(560, 500)
-	card.add_theme_stylebox_override("panel", ThemeUI.make_panel_style(Color(0.070, 0.054, 0.042, 0.82), Color(0.60, 0.46, 0.26, 0.75), 4, 2))
-	center.add_child(card)
-	_card530 = card
-
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 14)
-	card.add_child(vb)
-	_vb530 = vb
-
-	var sub_top := Label.new()
-	sub_top.text = "CONTO GÓTICO DE CARTAS E PACTOS"
-	sub_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemeUI.header(sub_top, 10, Color(0.78, 0.66, 0.46))
-	vb.add_child(sub_top)
-
-	var title := Label.new()
-	title.text = "NOCTURNE COVENANT"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var bf := ThemeUI.black_font()
-	if bf != null:
-		title.add_theme_font_override("font", bf)
-	title.add_theme_font_size_override("font_size", 52)
-	title.add_theme_color_override("font_color", Color(0.94, 0.87, 0.72))
-	title.add_theme_constant_override("outline_size", 6)
-	title.add_theme_color_override("font_outline_color", Color(0.06, 0.03, 0.02, 0.90))
-	vb.add_child(title)
-
-	var tagline := Label.new()
-	tagline.text = "Ancore mentes partidas na Cidade-Farol.\nSobreviva às Espirais do Pesadelo — ou quebre junto."
-	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tagline.add_theme_font_size_override("font_size", 15)
-	tagline.add_theme_color_override("font_color", ThemeUI.COL_MUTED)
-	vb.add_child(tagline)
-
-	# Divisor com losango: filete dourado em vez do separador cinza padrao.
-	var orn := HBoxContainer.new()
-	orn.alignment = BoxContainer.ALIGNMENT_CENTER
-	orn.add_theme_constant_override("separation", 8)
-	vb.add_child(orn)
-	var orn_l := ColorRect.new()
-	orn_l.custom_minimum_size = Vector2(150, 1)
-	orn_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	orn_l.color = Color(0.55, 0.40, 0.20, 0.55)
-	orn.add_child(orn_l)
-	var orn_d := Label.new()
-	orn_d.text = "❖"
-	orn_d.add_theme_font_size_override("font_size", 12)
-	orn_d.add_theme_color_override("font_color", ThemeUI.COL_GOLD)
-	orn.add_child(orn_d)
-	var orn_r := ColorRect.new()
-	orn_r.custom_minimum_size = Vector2(150, 1)
-	orn_r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	orn_r.color = Color(0.55, 0.40, 0.20, 0.55)
-	orn.add_child(orn_r)
+	_coast = Shore.new()
+	add_child(_coast)
+	var playing := GameState.has_resume() or GameState.has_save
+	_choices = VBoxContainer.new()
+	_choices.name = "Menu"
+	add_child(_choices)
+	_choices.position = Vector2(Shore.MID - 200,324 if playing else 344)
+	_choices.size = Vector2(400,0)
+	_choices.add_theme_constant_override("separation",7 if playing else 10)
 
 	status_lbl = Label.new()
-	status_lbl.text = "Ciclo Atual: %d  |  Incursões: %d  |  Vitórias: %d  |  Esperança do Farol: %d%%" % [
-		GameState.cycle, GameState.runs_completed, GameState.runs_won, GameState.beacon_hope
-	]
+	status_lbl.name = "Status"
+	add_child(status_lbl)
+	status_lbl.position = Vector2(22,584 if playing else 564)
+	status_lbl.size = Vector2(460,110)
+	status_lbl.mouse_filter = MOUSE_FILTER_IGNORE
 	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_lbl.add_theme_font_size_override("font_size", 12)
-	status_lbl.add_theme_color_override("font_color", Color(0.80, 0.66, 0.42))
-	vb.add_child(status_lbl)
-
-	if GameState.save_issue != "":
-		var issue := Label.new()
-		issue.text = GameState.save_issue
-		issue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		issue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		issue.add_theme_font_size_override("font_size", UITokens.FONT_META)
-		issue.add_theme_color_override("font_color", UITokens.TEXT_2)
-		vb.add_child(issue)
-
-	# Falha de gravacao nao pode passar silenciosa: fica na tela inicial ate
-	# uma gravacao voltar a funcionar.
-	if GameState.save_error != "":
-		var serr := Label.new()
-		serr.text = GameState.save_error
-		serr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		serr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		serr.add_theme_font_size_override("font_size", UITokens.FONT_META)
-		serr.add_theme_color_override("font_color", UITokens.HP_ENEMY)
-		vb.add_child(serr)
+	status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_lbl.add_theme_font_override("font",ThemeUI.body_font())
+	status_lbl.add_theme_font_size_override("font_size",18 if playing else 21)
+	status_lbl.add_theme_color_override("font_color",Color("e8dfce"))
+	status_lbl.add_theme_color_override("font_outline_color",Color("050a12"))
+	status_lbl.add_theme_constant_override("outline_size",4)
+	status_lbl.add_theme_constant_override("line_spacing",3)
+	if not GameState.save_issue.is_empty() or not GameState.save_error.is_empty():
+		var notes: PackedStringArray = []
+		for note in [GameState.save_issue,GameState.save_error]:
+			if note != "" and not notes.has(note):
+				notes.append(note)
+		status_lbl.text = "\n".join(notes)
+		status_lbl.add_theme_font_size_override("font_size",17)
+		status_lbl.add_theme_color_override("font_color",Color("ffd1ad"))
+	elif playing:
+		var runs := "1 incursão" if GameState.runs_completed == 1 else "%d incursões" % GameState.runs_completed
+		var wins := "1 vitória" if GameState.runs_won == 1 else "%d vitórias" % GameState.runs_won
+		status_lbl.text = "Ciclo %d    ·    %s    ·    %s\nEsperança do Farol   %d%%" % [
+			GameState.cycle, runs, wins, GameState.beacon_hope]
+	else:
+		status_lbl.text = "Às 3h07, um lugar à mesa ficou vazio.\nA xícara ainda está quente."
 
 	var btn_continue := Button.new()
-	btn_continue.custom_minimum_size = Vector2(0, 50)
-	if GameState.has_resume():
-		var cp: Dictionary = GameState.run_resume
-		# 5.93.1 (D11): andar real do checkpoint (nunca "Andar 9").
-		if bool(cp.get("pending_act2", false)):
-			btn_continue.text = "Continuar Expedição — Ato 1 concluído  •  Escolha do Ato 2"
-		elif String(cp.get("node", "")) != "" and not bool(cp.get("last_room_cleared", false)):
-			btn_continue.text = "Continuar Expedição — Ato %d  •  Andar %d" % [
-				int(cp.get("act", 1)), maxi(1, int(cp.get("floor", 1)))
-			]
-		else:
-			btn_continue.text = "Continuar Expedição — Ato %d  •  Andar %d" % [
-				int(cp.get("act", 1)), mini(8, int(cp.get("floor", 0)) + 1)
-			]
-		ThemeUI.style_button(btn_continue, Color(0.32, 0.095, 0.095), Color(0.66, 0.47, 0.24))
-	elif GameState.has_save:
-		btn_continue.text = "Continuar — Ciclo %d  •  Esperança %d%%" % [GameState.cycle, GameState.beacon_hope]
-		ThemeUI.style_button(btn_continue, Color(0.32, 0.095, 0.095), Color(0.66, 0.47, 0.24))
-	else:
-		btn_continue.text = "Continuar — nenhum progresso salvo"
-		btn_continue.disabled = true
-		ThemeUI.style_button(btn_continue, Color(0.10, 0.085, 0.070))
+	btn_continue.name = "Continue"
+	btn_continue.text = "Continuar"
+	btn_continue.disabled = not playing or GameState.save_future_version
+	btn_continue.visible = playing and not GameState.save_future_version
+	_choices.add_child(btn_continue)
+	_coast.style_choice(btn_continue,true,_checkpoint_title())
+	btn_continue.tooltip_text = "Voltar à última etapa salva da campanha."
 	btn_continue.pressed.connect(func():
 		# 5.93.1 (D07): segundo disparo nao pode cair no ramo da cidade.
-		if _navigating:
+		if _navigating or menu_shade.visible or btn_continue.disabled:
 			return
 		_navigating = true
 		btn_continue.disabled = true
 		AudioManager.play("ui_click")
 		if GameState.has_resume():
 			if GameState.resume_run():
-				get_tree().change_scene_to_file("res://scenes/RunScene.tscn")
+				var destination := "res://scenes/RunScene.tscn"
+				if GameState.tide_available():
+					destination = "res://scenes/Tide.tscn"
+				elif GameState.witness_available():
+					destination = "res://scenes/Witness.tscn"
+				elif GameState.cistern_available():
+					destination = "res://scenes/Cistern.tscn"
+				elif GameState.council_available():
+					destination = "res://scenes/Council.tscn"
+				elif GameState.first_visit_available():
+					destination = "res://scenes/FirstOrder.tscn"
+				elif GameState.prologue_stage == "lucia":
+					destination = "res://scenes/Prologue.tscn"
+				get_tree().change_scene_to_file(destination)
 			else:
 				# Checkpoint preservado no disco: nao troca de cena nem apaga.
 				_navigating = false
 				btn_continue.disabled = false
 				status_lbl.text = GameState.save_issue
+				btn_continue.grab_focus()
+		elif GameState.prologue_stage in ["kitchen", "shore", "street"]:
+			get_tree().change_scene_to_file("res://scenes/Prologue.tscn")
 		else:
 			get_tree().change_scene_to_file("res://scenes/TownScene.tscn")
 	)
-	vb.add_child(btn_continue)
 
-	var btn_new := Button.new()
-	btn_new.custom_minimum_size = Vector2(0, 44)
-	btn_new.text = "Novo Jogo"
-	if GameState.save_future_version:
-		# 5.93.1 (D06): save de versao futura nao e apagado por esta versao.
-		btn_new.disabled = true
-		btn_new.text = "Novo Jogo — indisponível (save de versão mais nova)"
-	ThemeUI.style_button(btn_new, Color(0.11, 0.090, 0.070))
-	btn_new.pressed.connect(_on_new_campaign)
-	vb.add_child(btn_new)
+	_new = Button.new()
+	_new.name = "NewGame"
+	_new.text = "Novo Jogo"
+	_new.disabled = GameState.save_future_version
+	_new.pressed.connect(_on_new_campaign)
+	_new.tooltip_text = "Começar no prólogo como o Nono Vigia. O primeiro trio já está formado."
+	_choices.add_child(_new)
+	_coast.style_choice(_new,not playing,"Prólogo    ·    A última chama" if not playing and not _new.disabled else "")
 
-	var btn_options := Button.new()
-	btn_options.custom_minimum_size = Vector2(0, 44)
-	btn_options.text = "Opções"
-	ThemeUI.style_button(btn_options, Color(0.11, 0.090, 0.070), Color(0.55, 0.42, 0.24))
-	btn_options.pressed.connect(func():
-		AudioManager.play("ui_click")
-		menu_shade.visible = true
-		options_panel.visible = true
-	)
-	vb.add_child(btn_options)
+	_options = Button.new()
+	_options.name = "Options"
+	_options.text = "Opções"
+	_options.tooltip_text = "Som, velocidade, movimento reduzido e guia de jogo."
+	_options.pressed.connect(_show_options)
+	_choices.add_child(_options)
+	_coast.style_choice(_options,false)
 
-	var btn_quit := Button.new()
-	btn_quit.custom_minimum_size = Vector2(0, 44)
-	btn_quit.text = "Sair"
-	ThemeUI.style_button(btn_quit, Color(0.085, 0.070, 0.058))
-	btn_quit.pressed.connect(func(): get_tree().quit())
-	vb.add_child(btn_quit)
-	# 5.19: primeira partida — finalidade de cada acao sem tutorial longo.
-	btn_continue.tooltip_text = "Retoma a expedição ou a cidade de onde você parou."
-	btn_new.tooltip_text = "Começa um novo ciclo: forme o trio, explore o mapa e enfrente o Eclipse."
-	btn_options.tooltip_text = "Velocidade de batalha, movimento reduzido e guia de termos."
-	if GameState.cli_focus_qa:
-		btn_new.grab_focus.call_deferred()
-	btn_quit.tooltip_text = "Fecha o jogo. Seu progresso salvo é preservado."
-	if not GameState.has_save and not GameState.has_resume():
-		var hint := Label.new()
-		hint.text = "Primeira vez em Véspera? Toque em Novo Jogo — você forma um trio de heróis e avança pelo mapa, carta a carta."
-		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		hint.add_theme_font_size_override("font_size", UITokens.FONT_META)
-		hint.add_theme_color_override("font_color", UITokens.TEXT_2)
-		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vb.add_child(hint)
+	var quit := Button.new()
+	quit.name = "Exit"
+	quit.text = "Sair"
+	quit.pressed.connect(func(): get_tree().quit())
+	_choices.add_child(quit)
+	_coast.style_choice(quit,false)
+	_start = _options if _new.disabled else (btn_continue if playing else _new)
+	var active: Array[Control] = []
+	for b in _choices.get_children():
+		if b.visible and not b.disabled:
+			active.append(b)
+	_focus_loop(active)
 
 	menu_shade = ColorRect.new()
 	menu_shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	menu_shade.color = Color(0.02, 0.016, 0.012, 0.84)
+	menu_shade.color = Color(0.01, 0.02, 0.047, 0.76)
 	menu_shade.visible = false
 	menu_shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(menu_shade)
@@ -395,15 +336,89 @@ func _build_ui() -> void:
 
 
 func _on_new_campaign() -> void:
+	if _navigating or menu_shade.visible or GameState.save_future_version:
+		return
 	AudioManager.play("ui_click")
-	if GameState.has_save:
-		confirm_body.text = "Isso apaga o progresso atual (Ciclo %d, %d incursões, %d vitórias) e reinicia os laços na Cidade-Farol. Não há como voltar atrás." % [
-			GameState.cycle, GameState.runs_completed, GameState.runs_won
-		]
-		menu_shade.visible = true
-		confirm_panel.visible = true
+	if GameState.has_save or GameState.has_resume():
+		_show_confirm()
 	else:
 		_start_new_campaign()
+
+
+func _show_confirm() -> void:
+	confirm_body.text = "O progresso do ciclo %d e os vínculos de Véspera serão apagados.\nEsta ação não pode ser desfeita." % GameState.cycle
+	menu_shade.visible = true
+	confirm_panel.visible = true
+	_cancel.grab_focus()
+
+
+func _back_from_confirm() -> void:
+	confirm_panel.visible = false
+	menu_shade.visible = false
+	if not _new.disabled:
+		_new.grab_focus()
+
+
+func _show_options() -> void:
+	AudioManager.play("ui_click")
+	menu_shade.visible = true
+	options_panel.visible = true
+	_guide.grab_focus()
+
+
+func _show_help(inside: bool) -> void:
+	_from_options = inside
+	options_panel.visible = false
+	menu_shade.visible = true
+	help_panel.visible = true
+	_instructions.scroll_to_line(0)
+	_help_close.grab_focus()
+
+
+func _back_from_help() -> void:
+	help_panel.visible = false
+	if _from_options:
+		options_panel.visible = true
+		_guide.grab_focus()
+	else:
+		menu_shade.visible = false
+		_start.grab_focus()
+
+
+func _focus_loop(list: Array[Control]) -> void:
+	for i in list.size():
+		var here := list[i]
+		var prev := here.get_path_to(list[posmod(i - 1, list.size())])
+		var following := here.get_path_to(list[(i+1)%list.size()])
+		here.focus_neighbor_top = prev
+		here.focus_neighbor_bottom = following
+		here.focus_previous = prev
+		here.focus_next = following
+		if not (here is Slider):
+			here.focus_neighbor_left = prev
+			here.focus_neighbor_right = following
+
+
+func _input(event: InputEvent) -> void:
+	if not menu_shade.visible or not event.is_pressed():
+		return
+	if help_panel.visible and event is InputEventKey:
+		var scroll := _instructions.get_v_scroll_bar()
+		var key := (event as InputEventKey).keycode
+		var offsets := {KEY_UP:-30.0,KEY_DOWN:30.0,KEY_PAGEUP:-scroll.page*0.85,KEY_PAGEDOWN:scroll.page*0.85}
+		if offsets.has(key):
+			scroll.value += float(offsets[key])
+			get_viewport().set_input_as_handled()
+			return
+	if not event.is_action_pressed("ui_cancel"):
+		return
+	get_viewport().set_input_as_handled()
+	if confirm_panel.visible:
+		_back_from_confirm()
+	elif help_panel.visible:
+		_back_from_help()
+	elif options_panel.visible:
+		_save_options.pressed.emit()
 
 
 func _start_new_campaign() -> void:
@@ -412,12 +427,13 @@ func _start_new_campaign() -> void:
 	_navigating = true
 	# 5.93.1 (D04/D05): so troca de cena se a nova campanha gravou; em falha
 	# a campanha anterior continua valendo e o erro fica visivel no menu.
-	if GameState.start_new_campaign():
-		get_tree().change_scene_to_file("res://scenes/TownScene.tscn")
+	if GameState.start_new_campaign(true):
+		get_tree().change_scene_to_file("res://scenes/Prologue.tscn")
 	else:
 		_navigating = false
 		confirm_panel.visible = false
 		menu_shade.visible = false
+		_new.grab_focus()
 		status_lbl.text = GameState.save_error
 		status_lbl.add_theme_color_override("font_color", UITokens.HP_ENEMY)
 
@@ -431,7 +447,7 @@ func _build_confirm_modal() -> void:
 	confirm_panel.offset_right = 270
 	confirm_panel.offset_top = -120
 	confirm_panel.offset_bottom = 120
-	confirm_panel.add_theme_stylebox_override("panel", ThemeUI.make_panel_style(ThemeUI.COL_PANEL_DARK, ThemeUI.COL_ACCENT, 4, 2))
+	confirm_panel.add_theme_stylebox_override("panel", ThemeUI.make_panel_style(Color("0b111dfa"), ThemeUI.COL_GOLD, 4, 2))
 	add_child(confirm_panel)
 
 	var vb := VBoxContainer.new()
@@ -442,14 +458,15 @@ func _build_confirm_modal() -> void:
 	title.text = "COMEÇAR UM NOVO JOGO?"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", ThemeUI.COL_ACCENT)
+	title.add_theme_color_override("font_color", ThemeUI.COL_GOLD)
 	vb.add_child(title)
 
 	confirm_body = Label.new()
 	confirm_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	confirm_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	confirm_body.add_theme_font_size_override("font_size", 14)
-	confirm_body.add_theme_color_override("font_color", ThemeUI.COL_MUTED)
+	confirm_body.add_theme_font_override("font", ThemeUI.body_font())
+	confirm_body.add_theme_font_size_override("font_size", 20)
+	confirm_body.add_theme_color_override("font_color", Color("ece2ce"))
 	vb.add_child(confirm_body)
 
 	var row := HBoxContainer.new()
@@ -474,10 +491,11 @@ func _build_confirm_modal() -> void:
 	ThemeUI.style_button(no, Color(0.105, 0.086, 0.068), ThemeUI.COL_GOLD)
 	no.pressed.connect(func():
 		AudioManager.play("ui_click")
-		confirm_panel.visible = false
-		menu_shade.visible = false
+		_back_from_confirm()
 	)
 	row.add_child(no)
+	_cancel = no
+	_focus_loop([no,yes])
 
 
 func _build_options_modal() -> void:
@@ -489,7 +507,7 @@ func _build_options_modal() -> void:
 	options_panel.offset_right = 280
 	options_panel.offset_top = -220
 	options_panel.offset_bottom = 220
-	options_panel.add_theme_stylebox_override("panel", ThemeUI.make_panel_style(ThemeUI.COL_PANEL_DARK, ThemeUI.COL_GOLD, 4, 2))
+	options_panel.add_theme_stylebox_override("panel", ThemeUI.make_panel_style(Color("0b111dfa"), ThemeUI.COL_GOLD, 4, 2))
 	add_child(options_panel)
 
 	var vb := VBoxContainer.new()
@@ -513,6 +531,7 @@ func _build_options_modal() -> void:
 	slider.min_value = 0
 	slider.max_value = 100
 	slider.step = 5
+	slider.accessibility_name = "Volume geral"
 	slider.value = GameState.master_volume * 100.0
 	slider.custom_minimum_size = Vector2(0, 30)
 	ThemeUI.style_slider(slider)
@@ -541,6 +560,7 @@ func _build_options_modal() -> void:
 	motion_btn.pressed.connect(func():
 		AudioManager.play("ui_click")
 		GameState.reduced_motion = not GameState.reduced_motion
+		_coast.set_motion(not GameState.reduced_motion)
 		motion_btn.text = "Movimento Reduzido: %s" % ("Ativado" if GameState.reduced_motion else "Desativado")
 	)
 	vb.add_child(motion_btn)
@@ -561,12 +581,10 @@ func _build_options_modal() -> void:
 
 	var guide_btn := Button.new()
 	guide_btn.custom_minimum_size = Vector2(0, 44)
-	guide_btn.text = "Como Jogar (PC e toque/Android)"
+	guide_btn.text = "Como jogar"
 	ThemeUI.style_button(guide_btn, Color(0.090, 0.074, 0.058))
-	guide_btn.pressed.connect(func():
-		options_panel.visible = false
-		help_panel.visible = true
-	)
+	_guide = guide_btn
+	guide_btn.pressed.connect(_show_help.bind(true))
 	vb.add_child(guide_btn)
 
 	var close_btn := Button.new()
@@ -580,15 +598,18 @@ func _build_options_modal() -> void:
 		# o bloco "run" e o checkpoint pendente que vao para o disco.
 		var settings_ok := GameState.save_settings()
 		var save_ok := true
-		if GameState.has_save or GameState.has_resume():
+		if not GameState.save_future_version and (GameState.has_save or GameState.has_resume()):
 			save_ok = GameState.save_game()
 		if not settings_ok or not save_ok:
 			status_lbl.text = GameState.save_error if GameState.save_error != "" else GameState.settings_error
 			status_lbl.add_theme_color_override("font_color", UITokens.HP_ENEMY)
 		options_panel.visible = false
 		menu_shade.visible = false
+		_options.grab_focus()
 	)
 	vb.add_child(close_btn)
+	_save_options = close_btn
+	_focus_loop([slider,speed_btn,motion_btn,quality_btn,guide_btn,close_btn])
 
 
 func _build_help_modal() -> void:
@@ -600,7 +621,7 @@ func _build_help_modal() -> void:
 	help_panel.offset_right = 360
 	help_panel.offset_top = -230
 	help_panel.offset_bottom = 230
-	help_panel.add_theme_stylebox_override("panel", ThemeUI.make_panel_style(ThemeUI.COL_PANEL_DARK, ThemeUI.COL_GOLD, 4, 2))
+	help_panel.add_theme_stylebox_override("panel", ThemeUI.make_panel_style(Color("0b111dfa"), ThemeUI.COL_GOLD, 4, 2))
 	add_child(help_panel)
 
 	var vb := VBoxContainer.new()
@@ -608,7 +629,7 @@ func _build_help_modal() -> void:
 	help_panel.add_child(vb)
 
 	var htitle := Label.new()
-	htitle.text = "GUIA RÁPIDO — NOCTURNE COVENANT"
+	htitle.text = "Guia do Vigia"
 	htitle.add_theme_font_size_override("font_size", 22)
 	htitle.add_theme_color_override("font_color", ThemeUI.COL_GOLD) # 5.49 titulo dourado, sem azul generico
 	vb.add_child(htitle)
@@ -617,7 +638,28 @@ func _build_help_modal() -> void:
 	body.fit_content = false
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.bbcode_enabled = true
-	body.text = "[b]1. Cidade-Farol e Vínculos:[/b]\nConverse, entregue presentes ganhos nas incursões e decida conflitos entre pares de personagens.\n• [color=#8fbf9f]Afeição:[/color] Aumenta o PV máximo do trio. Vínculos fortes entre pares desbloqueiam cartas de Sinergia; Harmonia (vínculos somados) concede +8 de Escudo ao entrar em combate. Nenhum deles reduz Estresse.\n• [color=#d08a8a]Inimizade e Tensão:[/color] Aumentam o dano de ataque sob atrito e reduzem o custo de cartas sombrias, mas rivais geram Estresse ao agir juntos.\n\n[b]2. Espiral do Pesadelo:[/b]\nEscolha 3 Ressonadores e avance por 8 andares ramificados (Combates, Elites, Eventos, Fogueiras, Mercador e Chefe).\n\n[b]3. Estresse e Colapso (0–100):[/b]\nMagias sombrias e golpes mentais elevam o Estresse individual. Ao atingir 100, o personagem entra em [color=#d8a7a7]Colapso[/color], inserindo traumas ([i]Eco do Pesadelo[/i]) no baralho — menos defesa, mais fúria.\n\n[b]Controles:[/b]\nTudo funciona com toque/clique único. No PC, teclas [b]1-8[/b] jogam cartas, [b]←/→[/b] inspecionam a mão, [b]Tab[/b] alterna alvo, [b]Q/W/E[/b] usam as Supremas, [b]Espaço/Enter[/b] encerram o turno e [b]Esc[/b] fecha a ajuda."
+	_instructions = body
+	body.add_theme_font_override("normal_font",ThemeUI.body_font())
+	body.add_theme_font_size_override("normal_font_size",20)
+	body.add_theme_font_size_override("bold_font_size",17)
+	body.add_theme_color_override("default_color",Color("f5ecdf"))
+	body.add_theme_constant_override("line_separation",3)
+	body.text = """[color=#f4ce92][b]A primeira noite[/b][/color]
+Você é o Nono Vigia. Examine o que chamar sua atenção ou use o botão de ação. Espaço avança. Nas escolhas, use 1 ou 2. Mesmo em leitura automática, as decisões esperam por você.
+
+[color=#f4ce92][b]O primeiro combate[/b][/color]
+Kaelen, Rinne e Vex já estão a postos. Sera orienta o grupo. Leia a intenção do inimigo e compare o dano com seu escudo. O custo no alto de cada carta é pago em pontos de ação (PA). Quebre a Tenacidade para atrasar o próximo ataque.
+
+[color=#f4ce92][b]Cartas e Supremas[/b][/color]
+Clique na carta ou arraste até um alvo válido. Para ler os detalhes, use o botão direito ou segure a carta. No teclado, 1 a 8 jogam cartas. Use as setas para inspecionar e Tab para trocar de alvo. Com pontos de Ego suficientes, use Q, W ou E para a Suprema de cada integrante. Espaço encerra o turno.
+
+[color=#f4ce92][b]Véspera e a Espiral[/b][/color]
+Dê ordens, converse e procure pistas no Caderno do Vigia. A cada andar, escolha o caminho até o chefe. Nas próximas expedições, forme seu trio na cidade. Você pode levar presentes para os companheiros e decidir como lidar com os conflitos.
+
+[color=#f4ce92][b]Vínculos e Estresse[/b][/color]
+Afeição aumenta os PV máximos do trio. Vínculos entre pares podem liberar cartas de Sinergia. Harmonia concede 8 de Escudo no início da luta. Inimizade pode ampliar o ataque e baratear cartas sombrias. Rivais acumulam Estresse quando agem juntos.
+
+Ao chegar a 100 de Estresse, o companheiro entra em Colapso e Ecos do Pesadelo entram no baralho. Use os pontos de descanso para cuidar do trio."""
 	vb.add_child(body)
 
 	var close_btn := Button.new()
@@ -625,43 +667,26 @@ func _build_help_modal() -> void:
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	close_btn.text = "Fechar"
 	ThemeUI.style_button(close_btn, Color(0.105, 0.086, 0.068), ThemeUI.COL_GOLD)
-	close_btn.pressed.connect(func():
-		help_panel.visible = false
-		menu_shade.visible = false
-	)
+	close_btn.pressed.connect(_back_from_help)
 	vb.add_child(close_btn)
+	_help_close = close_btn
+	_focus_loop([close_btn])
 
 
-# 5.30: entrada do menu - painel surge da nevoa e itens em cascata;
-# hover dos botoes com brilho dourado suave. Movimento reduzido: instantaneo.
-func _animate_entrance530() -> void:
-	if _card530 == null or _vb530 == null:
-		return
-	for ch in _vb530.get_children():
-		if ch is Button:
-			var b := ch as Button
-			b.mouse_entered.connect(func() -> void:
-				if not b.disabled:
-					AudioManager.play("hover", 0.03)
-				if GameState.reduced_motion or b.disabled:
-					return
-				var tw := create_tween()
-				tw.tween_property(b, "modulate", Color(1.14, 1.08, 0.96), 0.14))
-			b.mouse_exited.connect(func() -> void:
-				var tw := create_tween()
-				tw.tween_property(b, "modulate", Color.WHITE, 0.18))
-	if GameState.reduced_motion:
-		return
-	_card530.modulate = Color(1, 1, 1, 0)
-	var tw := create_tween()
-	tw.tween_property(_card530, "modulate:a", 1.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	var delay := 0.12
-	for ch in _vb530.get_children():
-		var c := ch as Control
-		if c == null:
+func _animate_entrance() -> void:
+	var delay := 0.04
+	for child in _choices.get_children():
+		if not child is Button or not child.visible:
 			continue
-		c.modulate = Color(1, 1, 1, 0)
-		var t2 := create_tween()
-		t2.tween_interval(delay)
-		t2.tween_property(c, "modulate:a", 1.0, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		delay += 0.07
+		var b := child as Button
+		b.mouse_entered.connect(func() -> void:
+			if not b.disabled and not menu_shade.visible:
+				AudioManager.play("hover", 0.03)
+		)
+		if not GameState.reduced_motion:
+			b.modulate.a = 0.0
+			create_tween().tween_property(b,"modulate:a",1.0,0.29).set_delay(delay).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			delay += 0.045
+	if not GameState.reduced_motion:
+		status_lbl.modulate.a = 0.0
+		create_tween().tween_property(status_lbl,"modulate:a",1.0,0.39).set_delay(delay)

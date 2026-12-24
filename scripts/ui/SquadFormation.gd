@@ -281,6 +281,8 @@ func _refresh() -> void:
 	bonds = GameState.get_squad_synergy_summary(shown)
 	stage_title.text = "Prévia da troca" if comparing else "Formação do esquadrão"
 	stage_hint.text = "Escolha quem sai ou confirme a troca" if comparing else "Selecione um herói para ver suas cartas ou trocá-lo"
+	if not comparing and GameState.can_retry_sentinel():
+		stage_hint.text = "Próxima luta na escada do cais    ·    Sentinela Oca"
 	for i in range(3):
 		var hb: Dictionary = heroes[i]
 		var cid := String(shown[i])

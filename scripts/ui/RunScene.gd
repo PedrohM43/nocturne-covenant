@@ -29,6 +29,7 @@ var content_host: Control
 var _run_header: PanelContainer
 var _combat_header: CombatHeader
 var _battle: BattleViewScript
+var _arrival: Control
 var deck_modal: PanelContainer
 var summary_modal: PanelContainer
 var summary_backdrop: TextureRect
@@ -37,6 +38,7 @@ var act2_backdrop: TextureRect
 var act2_shade: ColorRect
 var relic_tip: PanelContainer
 var relic_tip_lbl: Label
+const SentinelReturn := preload("res://scripts/ui/SentinelReturn.gd")
 var retreat_shade: ColorRect
 var retreat_modal: PanelContainer
 var deck_shade: ColorRect
@@ -68,16 +70,19 @@ func _ready() -> void:
 		_shot_summary_kind = "deck"
 	if not GameState.run_active:
 		GameState.start_new_run()
+	if GameState.tide_available():
+		get_tree().call_deferred("change_scene_to_file", "res://scenes/Tide.tscn")
+		return
 	_build_shell()
 	_refresh_view()
 	# Checkpoint salvo com a escolha do Ato 2 pendente: reabre o modal em vez
 	# de o mapa vazio encerrar a expedicao como vitoria.
-	if GameState.run_pending_act2:
-		call_deferred("_open_act2_modal")
-	if GameState.cli_retreat_qa:
-		call_deferred("_open_retreat_confirm")
-	if GameState.cli_show_act2:
+	# Os filhos de TideCrossing nascem em _ready. Abra enquanto a cena
+	# ainda está na árvore, inclusive se o menu for reaberto no mesmo quadro.
+	if GameState.run_pending_act2 or GameState.cli_show_act2:
 		_open_act2_modal()
+	elif GameState.cli_retreat_qa:
+		call_deferred("_open_retreat_confirm")
 	if _shot_summary and GameState.cli_screenshot_target != "":
 		if _shot_summary_kind == "deck":
 			_open_deck_modal()
@@ -417,6 +422,15 @@ func _refresh_view() -> void:
 	if GameState.squad_hp <= 0:
 		_show_run_summary(false, false)
 		return
+	if GameState.cistern_available():
+		get_tree().change_scene_to_file("res://scenes/Cistern.tscn")
+		return
+	if GameState.witness_available():
+		get_tree().change_scene_to_file("res://scenes/Witness.tscn")
+		return
+	if GameState.tide_available():
+		get_tree().change_scene_to_file("res://scenes/Tide.tscn")
+		return
 
 	if GameState.current_node_id == "" or GameState.last_room_cleared:
 		if GameState.available_node_ids.is_empty() and GameState.current_floor >= MapGenerator.TOTAL_FLOORS:
@@ -438,16 +452,15 @@ func _refresh_view() -> void:
 		seed(GameState.room_seed)
 	match rtype:
 		"combat", "elite", "boss":
-			var bv := BattleViewScript.new()
-			_battle = bv
-			_run_header.hide()
-			_combat_header.show()
-			bv.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-			bv.room_type = rtype
-			bv.battle_finished.connect(_on_battle_finished)
-			bv.hud_dirty.connect(update_top_bar)
-			content_host.add_child(bv)
-			update_top_bar()
+			if rtype=="boss" and GameState.current_act==1 and node.get("type","")=="boss" \
+					and GameState.cli_screenshot_target.is_empty() and GameState.cli_selftest_target.is_empty():
+				_run_header.hide()
+				GameState.ui_lock = true
+				_arrival = preload("res://scripts/ui/HeraldArrival.gd").new()
+				_arrival.connect("finished",_start_combat.bind(rtype),CONNECT_ONE_SHOT)
+				add_child(_arrival)
+			else:
+				_start_combat(rtype)
 		"event":
 			var ev: Control = EventViewScript.new()
 			ev.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -468,6 +481,27 @@ func _refresh_view() -> void:
 			content_host.add_child(sv)
 
 
+func _start_combat(rtype: String) -> void:
+	if is_instance_valid(_battle) or not is_inside_tree():
+		return
+	if is_instance_valid(_arrival):
+		_arrival = null
+		GameState.ui_lock = false
+		# A duração da entrada e a tecla para pular não participam do sorteio.
+		if GameState.room_seed != 0:
+			seed(GameState.room_seed)
+	var bv := BattleViewScript.new()
+	_battle = bv
+	_run_header.hide()
+	_combat_header.show()
+	bv.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	bv.room_type = rtype
+	bv.battle_finished.connect(_on_battle_finished)
+	bv.hud_dirty.connect(update_top_bar)
+	content_host.add_child(bv)
+	update_top_bar()
+
+
 func _on_map_node_selected(node_id: String) -> void:
 	AudioManager.play("ui_click")
 	if GameState.enter_map_node(node_id):
@@ -480,12 +514,36 @@ func _on_battle_finished(won: bool) -> void:
 		return
 	var node := GameState.get_node_by_id(GameState.current_node_id)
 	var is_boss := String(node.get("type", "")) == "boss"
+	if GameState.in_prologue_battle():
+		# O nome de Lúcia e o avanço da sala pertencem ao mesmo checkpoint.
+		GameState.prologue_stage = "lucia"
+		GameState.complete_current_node()
+		get_tree().change_scene_to_file("res://scenes/Prologue.tscn")
+		return
+	var reveal := GameState.in_lantern_battle()
+	if reveal and not is_boss:
+		# Recompensa e passagem são gravadas juntas. A cena oferece retry sem repetir a sala.
+		GameState.prologue_stage = "passage"
+		GameState.complete_current_node()
+		get_tree().change_scene_to_file("res://scenes/FirstOrder.tscn")
+		return
 	GameState.complete_current_node()
 	if is_boss:
 		if GameState.current_act == 1:
 			# Marca a escolha antes de gravar: queda no modal retoma no modal.
 			GameState.run_pending_act2 = true
+			if reveal:
+				GameState.prologue_stage = "passage"
+			else:
+				GameState.mark_tide_entrance()
 			GameState.save_checkpoint()
+			if reveal:
+				# Rota só com salas pacíficas. O RunScene reabrirá a escolha já pendente.
+				get_tree().change_scene_to_file("res://scenes/FirstOrder.tscn")
+				return
+			if GameState.tide_available():
+				get_tree().change_scene_to_file("res://scenes/Tide.tscn")
+				return
 			_open_act2_modal()
 		else:
 			_show_run_summary(true, false)
@@ -505,7 +563,7 @@ func _build_act2_modal() -> void:
 	act2_backdrop.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	act2_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	act2_backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	act2_backdrop.texture = ThemeUI.load_tex_safe("res://assets/ui/act2_portal.webp")
+	act2_backdrop.texture = preload("res://assets/mare/pool.png") if GameState.tide_stage=="done" else ThemeUI.load_tex_safe("res://assets/ui/act2_portal.webp")
 	act2_backdrop.modulate = UITokens.with_alpha(UITokens.TEXT, 1.0)
 	act2_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(act2_backdrop)
@@ -514,7 +572,7 @@ func _build_act2_modal() -> void:
 	act2_shade.visible = false
 	act2_shade.z_index = 61
 	act2_shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	act2_shade.color = UITokens.with_alpha(UITokens.PLANE_VOID, 0.30)
+	act2_shade.color = UITokens.with_alpha(UITokens.PLANE_VOID, 0.71)
 	# STOP: o veu do Ato 2 deixava clicar em Recuar/Baralho atras da escolha.
 	act2_shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(act2_shade)
@@ -523,63 +581,32 @@ func _build_act2_modal() -> void:
 	act2_modal.visible = false
 	act2_modal.z_index = 62
 	act2_modal.set_anchors_and_offsets_preset(PRESET_CENTER)
-	act2_modal.custom_minimum_size = Vector2(620, 480)
-	act2_modal.offset_left=-312
-	act2_modal.offset_right=312
-	act2_modal.offset_top=-240
-	act2_modal.offset_bottom=240
-	act2_modal.add_theme_stylebox_override("panel", ThemeUI.make_panel_style(UITokens.PLANE_CHROME, UITokens.ACCENT))
+	act2_modal.custom_minimum_size = Vector2(1120,656)
+	act2_modal.offset_left = -560
+	act2_modal.offset_right = 560
+	act2_modal.offset_top = -328
+	act2_modal.offset_bottom = 328
+	act2_modal.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	add_child(act2_modal)
 
 
 func _open_act2_modal() -> void:
-	AudioManager.play("victory")
-	for c in act2_modal.get_children():
-		c.queue_free()
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 16)
-	act2_modal.add_child(vb)
-
-	var crest_tex := "res://assets/ui/rift_crest.webp"
-	if ResourceLoader.exists(crest_tex):
-		var crest := TextureRect.new()
-		crest.custom_minimum_size = Vector2(92, 92)
-		crest.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		crest.texture = ThemeUI.load_tex_safe(crest_tex)
-		vb.add_child(crest)
-
-	var h := Label.new()
-	h.text = "ATO 1 CONQUISTADO — O ARAUTO CAIU!"
-	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	h.add_theme_font_size_override("font_size", UITokens.FONT_TITLE)
-	h.add_theme_color_override("font_color", UITokens.ACCENT)
-	vb.add_child(h)
-
-	var desc := Label.new()
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc.add_theme_font_size_override("font_size", UITokens.FONT_BODY)
-	# 5.93.1 (D09): o modal promete a reliquia que realmente sera concedida.
-	var relic_txt := "concede a Relíquia de Chefe 'Coroa do Eclipse' (+1 PA máximo por turno; combates começam com +6 Estresse)"
-	if GameState.relics.has("eclipse_crown") and GameState.relics.has("covenant_ring"):
-		relic_txt = "não concede relíquia nova — você já possui a Coroa do Eclipse e o Anel do Pacto"
-	elif GameState.relics.has("eclipse_crown"):
-		relic_txt = "concede a Relíquia de Chefe 'Anel do Pacto' (+10 Escudo e -12 Estresse no início de cada combate) — a Coroa do Eclipse já é sua"
-	desc.text = "Abaixo dos restos do Arauto, abre-se o Ato 2: O Abismo do Eclipse.\n\nDescer ao Ato 2 restaura PV igual a 35%% do máximo, acalma 30 de Estresse, remove Colapso e %s!\nOu você pode retornar vitorioso agora mesmo para Véspera com todas as Cinzas e Presentes." % relic_txt
-	vb.add_child(desc)
-
-	var btn_descend := Button.new()
-	btn_descend.custom_minimum_size = Vector2(0, 52)
-	btn_descend.text = "♛ DESCER AO ATO 2: ABISMO DO ECLIPSE"
-	ThemeUI.style_button(btn_descend, UITokens.HP_ENEMY, UITokens.ACCENT)
+	if not is_inside_tree() or is_queued_for_deletion() or _act2_decided:
+		return
+	if not is_instance_valid(act2_modal) or act2_modal.visible:
+		return
+	if GameState.tide_stage != "done":
+		AudioManager.play("victory")
+	var options := preload("res://scripts/ui/TideCrossing.gd").new()
+	act2_modal.add_child(options)
+	var btn_descend := options.descend
+	var btn_return := options.back
 	btn_descend.pressed.connect(func():
 		if _act2_decided:
 			return
 		_act2_decided = true
 		btn_descend.disabled = true
-		AudioManager.play("card_play")
+		options.depart(false)
 		act2_modal.visible = false
 		act2_backdrop.visible = false
 		act2_shade.visible = false
@@ -587,30 +614,25 @@ func _open_act2_modal() -> void:
 		GameState.advance_to_act_2()
 		_refresh_view()
 	)
-	vb.add_child(btn_descend)
-
-	var btn_return := Button.new()
-	btn_return.custom_minimum_size = Vector2(0, 44)
-	btn_return.text = "Retornar Vitorioso à Cidade-Farol (Encerrar a incursão)"
-	ThemeUI.style_button(btn_return, UITokens.PLANE_CHROME, UITokens.ACCENT)
 	btn_return.pressed.connect(func():
 		if _act2_decided:
 			return
 		_act2_decided = true
 		btn_return.disabled = true
-		AudioManager.play("ui_click")
+		options.depart(true)
 		act2_modal.visible = false
 		act2_backdrop.visible = false
 		act2_shade.visible = false
 		GameState.ui_lock = true
 		_show_run_summary(true, false)
 	)
-	vb.add_child(btn_return)
 
 	act2_backdrop.visible = true
 	act2_shade.visible = true
 	act2_modal.visible = true
 	GameState.ui_lock = true
+	# Nenhuma decisão armada até que o jogador escolha um destino.
+	options.grab_focus()
 
 
 func _build_deck_modal() -> void:
@@ -892,7 +914,8 @@ func _show_run_summary(won: bool, retreated: bool, commit: bool = true) -> void:
 	# sinal atrasado) chamava finish_run outra vez.
 	if not GameState.run_active:
 		return
-	AudioManager.play("victory" if won else "stress")
+	if not (won and GameState.current_act==1 and _act2_decided and GameState.tide_stage=="done"):
+		AudioManager.play("victory" if won else "stress")
 	GameState.ui_lock = true
 	if retreated and not won:
 		# 5.93.1 (D03): desfazer a sala antes de capturar o resumo, para o
@@ -920,6 +943,24 @@ func _show_run_summary(won: bool, retreated: bool, commit: bool = true) -> void:
 	if commit:
 		GameState.finish_run(won, retreated)
 		next_cycle = GameState.cycle
+	if commit and not won and GameState.can_retry_sentinel():
+		var steps := SentinelReturn.new()
+		summary_modal.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+		summary_modal.add_child(steps)
+		steps.requested_city.connect(_sentinel_city.bind(steps))
+		steps.requested_save.connect(_sentinel_save.bind(steps))
+		steps.requested_retry.connect(_sentinel_again.bind(steps))
+		summary_modal.visible = true
+		steps.present(retreated,ash_earned,gifts_copy.size())
+		return
+	if won and act_reached==1 and _act2_decided and GameState.tide_stage=="done" and GameState.save_error.is_empty():
+		var landing := preload("res://scripts/ui/TideHome.gd").new()
+		summary_modal.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+		summary_modal.add_child(landing)
+		var go_home := landing.display(floors,kills,ash_earned,gifts_copy,next_cycle)
+		go_home.pressed.connect(_return_to_city.bind(go_home))
+		summary_modal.visible = true
+		return
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
@@ -985,13 +1026,43 @@ func _show_run_summary(won: bool, retreated: bool, commit: bool = true) -> void:
 	ret_btn.text = "Retornar à Cidade-Farol"
 	# CTA unico: o botao de retorno deixa de ser vermelho (vermelho e inimigo).
 	ThemeUI.role_button(ret_btn, true)
-	ret_btn.pressed.connect(func():
-		if _leaving:
-			return
-		_leaving = true
-		ret_btn.disabled = true
-		get_tree().change_scene_to_file("res://scenes/TownScene.tscn")
-	)
+	ret_btn.pressed.connect(_return_to_city.bind(ret_btn))
 	vb.add_child(ret_btn)
-
 	summary_modal.visible = true
+
+
+func _sentinel_save(panel: SentinelReturn) -> void:
+	if _leaving or not GameState.can_retry_sentinel():
+		return
+	if GameState.retry_save():
+		panel.record_ok()
+	else:
+		panel.show_record_error()
+
+
+func _sentinel_city(panel: SentinelReturn) -> void:
+	if _leaving or not GameState.can_retry_sentinel():
+		return
+	if not GameState.save_error.is_empty():
+		panel.show_record_error()
+		return
+	_leaving = true
+	get_tree().change_scene_to_file("res://scenes/TownScene.tscn")
+
+
+func _sentinel_again(panel: SentinelReturn) -> void:
+	if _leaving or not GameState.can_retry_sentinel():
+		return
+	if not GameState.save_error.is_empty() or not GameState.start_new_run():
+		panel.show_record_error()
+		return
+	_leaving = true
+	get_tree().change_scene_to_file("res://scenes/RunScene.tscn")
+
+
+func _return_to_city(button: Button) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	button.disabled = true
+	get_tree().change_scene_to_file("res://scenes/TownScene.tscn")

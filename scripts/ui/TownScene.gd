@@ -1,5 +1,9 @@
 extends Control
 
+const CompanionVisit := preload("res://scripts/ui/CompanionVisit.gd")
+var visit_reply := {}
+var visit: CompanionVisit
+
 var current_tab: int = 0 # 0: Personagens, 1: Praca, 2: Construir Cidade, 3: Esquadrao
 var selected_char: String = "kaelen"
 var active_dialogue: Dictionary = {}
@@ -332,6 +336,7 @@ func _city_alert(key: String) -> bool:
 
 
 func _switch_tab(idx: int) -> void:
+	visit_reply = {}
 	reaction_mood = ""
 	_last_portrait_char = ""
 	_last_portrait_mood = ""
@@ -366,6 +371,7 @@ func _refresh_all() -> void:
 			ThemeUI.style_button(b)
 
 	character_presentation = null
+	visit = null
 	square_presentations.clear()
 	for ch in content_container.get_children():
 		ch.queue_free()
@@ -402,6 +408,10 @@ func _character_mood() -> String:
 
 
 func _build_characters_tab() -> void:
+	if not active_dialogue.is_empty() or (not visit_reply.is_empty() and not last_feedback.is_empty()):
+		_build_visit()
+		return
+	visit_reply = {}
 	var hb := HBoxContainer.new()
 	hb.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	hb.add_theme_constant_override("separation", 14)
@@ -737,8 +747,6 @@ func _build_characters_tab() -> void:
 		_build_potential_preview(rvb, selected_char)
 	elif show_deck_preview:
 		_build_char_deck_preview(rvb, selected_char)
-	elif not active_dialogue.is_empty():
-		_build_dialogue_box(rvb)
 	else:
 		_build_gift_section(rvb)
 
@@ -811,79 +819,73 @@ func _make_meter_box(title_txt: String, val: int, bar_col: Color) -> Control:
 	return vb
 
 
-func _build_dialogue_box(parent_vb: VBoxContainer) -> void:
-	var border_c := ThemeUI.COL_GOLD if active_is_date else ThemeUI.COL_CYAN
-	var dpanel := PanelContainer.new()
-	dpanel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	dpanel.add_theme_stylebox_override("panel", ThemeUI.make_panel_style(ThemeUI.COL_PANEL_DARK, border_c, 8, 2))
-	parent_vb.add_child(dpanel)
+func _build_visit() -> void:
+	var reply := active_dialogue.is_empty()
+	var page := visit_reply if reply else active_dialogue
+	visit = CompanionVisit.new()
+	content_container.add_child(visit)
+	visit.build(selected_char, page, bool(page.get("evening",active_is_date)), last_feedback if reply else "", _character_mood())
+	character_portrait = visit.guest
+	character_presentation = visit.acting
+	visit.chosen.connect(_answer_visit.bind(visit))
+	visit.dismissed.connect(_end_visit.bind(visit))
 
-	var dvb := VBoxContainer.new()
-	dvb.add_theme_constant_override("separation", 10)
-	dpanel.add_child(dvb)
 
-	if active_dialogue.has("title"):
-		var t := Label.new()
-		t.text = "★ " + String(active_dialogue["title"])
-		t.add_theme_font_size_override("font_size", 16)
-		t.add_theme_color_override("font_color", ThemeUI.COL_GOLD)
-		dvb.add_child(t)
+func _end_visit(source: Control) -> void:
+	if source != visit:
+		return
+	visit_reply = {}
+	active_is_date = false
+	active_dialogue = {}
+	last_feedback = ""
+	reaction_mood = ""
+	_refresh_all()
 
-	var prompt := Label.new()
-	prompt.text = String(active_dialogue.get("prompt", ""))
-	prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	prompt.custom_minimum_size = Vector2(0, 46) # 5.49 holder nao colapsa o prompt
-	prompt.add_theme_font_size_override("font_size", 14)
-	prompt.add_theme_color_override("font_color", Color.WHITE)
-	dvb.add_child(prompt)
 
-	var choices: Array = active_dialogue.get("choices", [])
-	for c in choices:
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0, 56) # 5.35 escolhas legiveis
-		btn.text = String(c["label"])
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ThemeUI.style_button(btn, Color(0.150, 0.108, 0.098) if active_is_date else Color(0.095, 0.080, 0.064), border_c)
-		var choice_data: Dictionary = c
-		btn.pressed.connect(func():
-			if active_dialogue.is_empty():
-				return
-			AudioManager.play("chime")
-			var old_aff := GameState.get_affection(selected_char)
-			var old_riv := GameState.get_rivalry(selected_char)
-			var bonus_msg := ""
-			var was_date := active_is_date
-			var blessing_before := GameState.date_blessing_char
-			if active_is_date:
-				GameState.dated_this_cycle = true
-				GameState.date_blessing_char = selected_char
-				var bonus_val := GameState.date_bonus()
-				bonus_msg = "\nBênção do Encontro • +%d de dano e escudo nas cartas de %s e +1 carta no primeiro turno da próxima expedição." % [bonus_val, TownDB.get_character(selected_char)["short"]]
-			else:
-				GameState.talked_this_cycle[selected_char] = true
-			if not GameState.modify_relation(selected_char, int(choice_data["aff"]), int(choice_data["riv"])):
-				# 5.93.1 (D04): sem gravar, a acao do ciclo nao e consumida.
-				if was_date:
-					GameState.dated_this_cycle = false
-					GameState.date_blessing_char = blessing_before
-				else:
-					GameState.talked_this_cycle.erase(selected_char)
-				last_feedback = "⚠ " + GameState.save_error
-				active_dialogue = {}
-				active_is_date = false
-				_refresh_all()
-				return
-			reaction_mood = String(choice_data.get("mood", ""))
-			if old_aff < 40 and old_riv < 40 and (GameState.get_affection(selected_char) >= 40 or GameState.get_rivalry(selected_char) >= 40):
-				if reaction_mood.is_empty() or reaction_mood == "neutral":
-					reaction_mood = "surprised"
-			last_feedback = ("%s\n\n%s%s" % [choice_data.reply, _relation_changes(old_aff, old_riv), bonus_msg]).strip_edges()
-			active_dialogue = {}
-			active_is_date = false
-			_refresh_all()
-		)
-		dvb.add_child(btn)
+func _answer_visit(i: int, source: Control) -> void:
+	if source != visit or active_dialogue.is_empty() or i < 0 or i >= active_dialogue.choices.size():
+		return
+	if (active_is_date and (GameState.dated_this_cycle or GameState.get_building_level("ash_tavern")<=0)) or (not active_is_date and GameState.talked_this_cycle.get(selected_char,false)):
+		_end_visit(source)
+		return
+	var choice_data: Dictionary = active_dialogue.choices[i]
+	AudioManager.play("chime")
+	var old_aff := GameState.get_affection(selected_char)
+	var old_riv := GameState.get_rivalry(selected_char)
+	var bonus_msg := ""
+	var was_date := active_is_date
+	var blessing_before := GameState.date_blessing_char
+	if active_is_date:
+		GameState.dated_this_cycle = true
+		GameState.date_blessing_char = selected_char
+		var bonus_val := GameState.date_bonus()
+		bonus_msg = "\nBênção do Encontro • +%d de dano e escudo nas cartas de %s e +1 carta no primeiro turno da próxima expedição." % [bonus_val, TownDB.get_character(selected_char)["short"]]
+	else:
+		GameState.talked_this_cycle[selected_char] = true
+	if not GameState.modify_relation(selected_char, int(choice_data["aff"]), int(choice_data["riv"])):
+		# 5.93.1 (D04): sem gravar, a acao do ciclo nao e consumida.
+		if was_date:
+			GameState.dated_this_cycle = false
+			GameState.date_blessing_char = blessing_before
+		else:
+			GameState.talked_this_cycle.erase(selected_char)
+		visit_reply = {}
+		reaction_mood = ""
+		last_feedback = "⚠ " + GameState.save_error
+		active_dialogue = {}
+		active_is_date = false
+		_refresh_all()
+		return
+	visit_reply = active_dialogue.duplicate(true)
+	visit_reply.evening = was_date
+	reaction_mood = String(choice_data.get("mood", ""))
+	if old_aff < 40 and old_riv < 40 and (GameState.get_affection(selected_char) >= 40 or GameState.get_rivalry(selected_char) >= 40):
+		if reaction_mood.is_empty() or reaction_mood == "neutral":
+			reaction_mood = "surprised"
+	last_feedback = ("%s\n\n%s%s" % [choice_data.reply, _relation_changes(old_aff, old_riv), bonus_msg]).strip_edges()
+	active_dialogue = {}
+	active_is_date = false
+	_refresh_all()
 
 
 func _build_char_deck_preview(parent_vb: VBoxContainer, cid: String) -> void:
@@ -1280,7 +1282,7 @@ func _build_buildings_tab() -> void:
 	top_hb.add_child(ash_lbl)
 
 	var sub := Label.new()
-	sub.text = "Invista as Cinzas de Memória coletadas nas incursões para erguer novos espaços de convivência, encontros românticos e suporte tático."
+	sub.text = "Invista as Cinzas de Memória coletadas nas incursões para erguer novos espaços de convivência, encontros pessoais e suporte tático."
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_font_size_override("font_size", 13)
 	sub.add_theme_color_override("font_color", ThemeUI.COL_MUTED)

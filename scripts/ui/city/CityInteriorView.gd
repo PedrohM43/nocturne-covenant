@@ -16,7 +16,12 @@ var _status: Label
 var _enter_btn: Button
 var _portraits: HBoxContainer
 var _features: Label
+var _memory_title: Label
+var _memory_art: Control
+var _bench: Texture2D
 var _panel: PanelContainer
+var _scroll: ScrollContainer
+var _footer_gap: Control
 var _icon: TextureRect
 var _deco: TextureRect
 var _back_btn: Button
@@ -101,10 +106,15 @@ func _init() -> void:
 	_deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(_deco)
 	var scroll := ScrollContainer.new()
+	_scroll = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.custom_minimum_size = Vector2(0, 110)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vb.add_child(scroll)
+	# Os botões são irmãos do painel. Reservar o rodapé também na área de rolagem.
+	_footer_gap = Control.new()
+	_footer_gap.mouse_filter = MOUSE_FILTER_IGNORE
+	vb.add_child(_footer_gap)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 12)
@@ -119,11 +129,21 @@ func _init() -> void:
 	_status.add_theme_font_size_override("font_size", 13)
 	_status.add_theme_color_override("font_color", UITokens.ACCENT_LIGHT)
 	body.add_child(_status)
+	_memory_title = Label.new()
+	ThemeUI.header(_memory_title, 17, Color("edca8a"))
+	_memory_title.hide()
+	body.add_child(_memory_title)
 	_features = Label.new()
 	_features.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_features.add_theme_font_size_override("font_size", 13)
 	_features.add_theme_color_override("font_color", UITokens.TEXT_2)
 	body.add_child(_features)
+	_memory_art = Control.new()
+	_memory_art.custom_minimum_size.y = 174
+	_memory_art.mouse_filter = MOUSE_FILTER_IGNORE
+	_memory_art.draw.connect(_draw_memory)
+	_memory_art.hide()
+	body.add_child(_memory_art)
 	_portraits = HBoxContainer.new()
 	_portraits.add_theme_constant_override("separation", 8)
 	body.add_child(_portraits)
@@ -210,8 +230,11 @@ func open_district(d: Dictionary, registry: CityAssetRegistry, status: String) -
 	_bg.modulate = Color(0.90 + accent.r * 0.16, 0.90 + accent.g * 0.16, 0.92 + accent.b * 0.14)
 	_ambient_color = accent
 	_features.text = _features_for(district_id)
+	_show_memory(district_id)
 	var tab := int(d["tab"])
 	_enter_btn.visible = tab >= 0
+	_footer_gap.custom_minimum_size.y = 90 if _enter_btn.visible else 34
+	_scroll.scroll_vertical = 0
 	match district_id:
 		"ash_tavern":
 			_enter_btn.text = "Conversar e encontrar"
@@ -230,13 +253,17 @@ func open_district(d: Dictionary, registry: CityAssetRegistry, status: String) -
 	for ch in _portraits.get_children():
 		ch.queue_free()
 	if district_id in ["ash_tavern", "veil_garden", "plaza_bonds"]:
+		var compact := _memory_art.visible
 		for cid in TownDB.CHAR_ORDER:
 			var c := TownDB.get_character(String(cid))
 			# 5.40: retrato com nome e lift leve (Kaelen era quase silhueta).
 			var cell := VBoxContainer.new()
 			cell.add_theme_constant_override("separation", 3)
 			var thumb := TextureRect.new()
-			thumb.custom_minimum_size = Vector2(72, 96)
+			thumb.custom_minimum_size = Vector2(52, 61) if compact else Vector2(72, 96)
+			if compact:
+				cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				thumb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 			thumb.texture = ThemeUI.load_tex_safe(c["portrait"])
@@ -258,7 +285,106 @@ func close_interior() -> void:
 	district_id = ""
 
 
+func _show_memory(id: String) -> void:
+	var found := not _watch_note(id).is_empty()
+	var social := found and id in ["ash_tavern", "plaza_bonds"]
+	_features.get_parent().add_theme_constant_override("separation", 5 if social else (7 if found else 12))
+	_memory_art.custom_minimum_size.y = 131 if social else 174
+	_status.visible = not found or not _status.text.is_empty()
+	_memory_title.visible = found
+	_memory_art.visible = found
+	# O comando de desenho só retém o RID. Segurar a textura durante a visita.
+	_bench = ThemeUI.load_tex_safe("res://assets/vespera/nina.png") if found and id == "lower_docks" else null
+	_features.add_theme_font_size_override("font_size", 19 if found else 13)
+	_features.add_theme_color_override("font_color", Color("fff3df") if found else UITokens.TEXT_2)
+	if found:
+		_watermark.hide()
+		_memory_title.text = "O mapa de Nina" if id == "watcher_room" else "A primeira ordem"
+		if id == "memory_forge":
+			_memory_title.text = "A alça de cobre"
+		if id == "east_cistern":
+			_memory_title.text = "Só por uma noite"
+		if id in ["city_council", "ash_tavern", "plaza_bonds"]:
+			_memory_title.text = "Quem fica" if id == "city_council" else preload("res://scripts/ui/CouncilText.gd").TITLES[GameState.watch_plan]
+		if id == "ash_tavern" and GameState.witness_stage == "done":
+			_memory_title.text = "A testemunha"
+		_memory_art.queue_redraw()
+
+
+func _draw_memory() -> void:
+	var panel := Rect2(Vector2.ZERO, _memory_art.size).grow(-2)
+	if panel.size.x < 10 or panel.size.y < 10:
+		return
+	var paper := preload("res://scripts/ui/WatchPaper.gd")
+	match district_id:
+		"east_cistern":
+			_draw_plan_memory(preload("res://assets/cistern/face.png"), panel)
+		"city_council":
+			_memory_art.draw_texture_rect(preload("res://assets/council/cuff.png"), panel, false)
+		"ash_tavern":
+			var table := preload("res://assets/witness/return.png") if GameState.witness_stage == "done" else preload("res://assets/council/seat.png")
+			_draw_plan_memory(table, panel)
+		"plaza_bonds":
+			_draw_plan_memory(preload("res://assets/council/window.png"), panel)
+		"memory_forge":
+			_memory_art.draw_texture_rect(preload("res://assets/forja/bram.png"), panel, false)
+		"order_archive":
+			paper.draw_archive(_memory_art, 2.0, panel.get_center(), minf(panel.size.x / 670.0, panel.size.y / 350.0))
+			return
+		"watcher_room":
+			_memory_art.draw_texture_rect(paper.CHART, panel, false)
+			if GameState.tide_stage == "done":
+				var scale_art := minf(panel.size.x/488,panel.size.y/311)
+				var center := panel.get_center()+Vector2(0,39)*scale_art
+				paper._sheet(_memory_art, Rect2(center-Vector2(143,176)*scale_art, Vector2(286,267)*scale_art),7)
+				preload("res://scripts/ui/TideDrawing.gd").portrait(_memory_art,center,scale_art,3.0)
+			else:
+				paper.draw_pool(_memory_art, panel.get_center(), panel.size.x / 845.0, 1.0)
+		"lower_docks":
+			if _bench != null:
+				_memory_art.draw_texture_rect_region(_bench, panel, Rect2(0, 425, 550, 290))
+		_:
+			return
+	_memory_art.draw_rect(panel, Color("d9b678aa"), false, 1.3, true)
+
+
+func _draw_plan_memory(tex: Texture2D, panel: Rect2) -> void:
+	var dim := tex.get_size()
+	var sample := panel.size * minf(dim.x / panel.size.x, dim.y / panel.size.y)
+	_memory_art.draw_texture_rect_region(tex, panel, Rect2((dim - sample) * Vector2(0.50, 0.22), sample))
+
+
+func _watch_note(id: String) -> String:
+	if GameState.prologue_stage == "recorded":
+		if id == "ash_tavern" and GameState.witness_stage == "done":
+			return preload("res://scripts/ui/WitnessText.gd").CITY
+		if id == "east_cistern" and GameState.cistern_stage == "done":
+			return preload("res://scripts/ui/CisternText.gd").CITY
+		if GameState.council_stage == "done":
+			if id == "city_council":
+				return "Sobre a mesa do conselho há duas pedras de dominó e uma gota de tinta azul. Sera levou o bilhete."
+			if (id == "ash_tavern" and GameState.watch_plan == "escort") or (id == "plaza_bonds" and GameState.watch_plan == "windows"):
+				return preload("res://scripts/ui/CouncilText.gd").CITY[GameState.watch_plan]
+		if id == "memory_forge" and GameState.lantern_stage == "lit":
+			return "Bram deixou a chapa solta sobre a bancada. Quatro vidros. Três pessoas na casa do cais."
+		if id == "memory_forge" and GameState.lantern_stage == "seen":
+			var note := String(preload("res://scripts/ui/FirstVisitText.gd").TESTIMONY.get(GameState.lantern_reply, "Quatro vidros e uma mão esquerda."))
+			return "Na chapa de Bram, registrei a resposta. " + note
+		if id == "lower_docks" and GameState.watch_order == "guard":
+			return "Desde a visita da Guarda, Kenji faz uma pausa no meio do pregão. Ainda espera que alguém termine a frase."
+		if id == "order_archive" and GameState.watch_order == "archive":
+			return "Inês guarda as duas aparas com o nome de Lúcia entre as páginas do livro de rações."
+		if id == "watcher_room" and GameState.tide_stage == "done":
+			return preload("res://scripts/ui/TideText.gd").CITY
+		if id == "watcher_room" and GameState.watch_order in GameState.WATCH_ORDERS:
+			return "No mapa do Vigia há uma poça com três pernas e uma estrela torta. As outras pernas estão molhadas."
+	return ""
+
+
 func _features_for(id: String) -> String:
+	var note := _watch_note(id)
+	if not note.is_empty():
+		return note
 	match id:
 		"ash_tavern":
 			return "Aqui: conversar com cada Ressonador, Encontros Noturnos, presentes, potencial e baralho."

@@ -12,11 +12,36 @@ extends Node
 ##      --squad=kaelen,rinne,vex --entry=menu|town|continue
 ##      [--fresh=1] [--retreat-after=N] [--retreat-boss=1] [--descend=1]
 ##      [--timescale=4] [--fast=1] [--stop-after-rooms=N] --out=<json>
+##      [--order=guard|archive] [--visit-stop=tavern|tower|order|report|nina|forge|garden|passage]
 
 var mode := "win"
 var seed_value := 593001
 var desired_squad: Array = []
 var entry := "town"
+var prologue_clock := -1
+var prologue_auto := false
+var visit_order := "guard"
+var visit_stop := ""
+var council_stop := ""
+var city_plan := "escort"
+var council_instance := 0
+var cistern_instance := 0
+var cistern_stop := ""
+var witness_instance := 0
+var witness_stop := ""
+var tide_instance := 0
+var tide_stop := ""
+var _bell_hp := -1
+var _bell_release := false
+var _bell_images := false
+var _bell_mismatch := false
+var _cine_last := ""
+var visit_first := true
+var visit_knocks := 0
+var visit_before: Dictionary = {}
+var last_visit_id := 0
+var last_glass := -1
+var recording := false
 var fresh := true
 var retreat_after := -1
 var retreat_boss := false
@@ -56,11 +81,16 @@ func _check(step_name: String, ok: bool, detail: String = "") -> void:
 
 
 func _note(msg: String) -> void:
+	if recording:
+		print("TAKE ", Engine.get_process_frames(), " ", msg)
 	notes.append(msg)
 	print("AGENT593 " + msg)
 
 
 func _wait(sec: float) -> void:
+	if recording:
+		await get_tree().create_timer(sec).timeout
+		return
 	# Espera em tempo real (animacoes escalam com time_scale).
 	var until := Time.get_ticks_msec() + int(sec * 1000.0 / maxf(time_scale, 0.25))
 	while Time.get_ticks_msec() < until:
@@ -153,6 +183,7 @@ func _shot(tag: String) -> void:
 
 
 func _ready() -> void:
+	recording = OS.get_cmdline_user_args().has("--qa-movie")
 	if get_parent() != get_tree().root:
 		reparent(get_tree().root)
 	for a in OS.get_cmdline_user_args():
@@ -178,6 +209,20 @@ func _ready() -> void:
 			fast = a.substr(7) != "0"
 		elif a.begins_with("--stop-after-rooms="):
 			stop_after_rooms = int(a.substr(19))
+		elif a.begins_with("--order="):
+			visit_order = a.trim_prefix("--order=")
+		elif a.begins_with("--visit-stop="):
+			visit_stop = a.trim_prefix("--visit-stop=")
+		elif a.begins_with("--plan="):
+			city_plan = a.trim_prefix("--plan=")
+		elif a.begins_with("--council-stop="):
+			council_stop = a.trim_prefix("--council-stop=")
+		elif a.begins_with("--cistern-stop="):
+			cistern_stop = a.trim_prefix("--cistern-stop=")
+		elif a.begins_with("--witness-stop="):
+			witness_stop = a.trim_prefix("--witness-stop=")
+		elif a.begins_with("--tide-stop="):
+			tide_stop = a.trim_prefix("--tide-stop=")
 		elif a.begins_with("--out="):
 			out_path = a.substr(6)
 		elif a.begins_with("--shots="):
@@ -188,7 +233,60 @@ func _ready() -> void:
 	call_deferred("_run")
 
 
+func _bell_frame() -> void:
+	var scene := get_tree().current_scene
+	if scene==null or scene.name!=&"RunScene" or GameState.current_act!=1:
+		return
+	if is_instance_valid(scene._arrival):
+		if _cine_last!="herald":
+			print("CINE ",Engine.get_process_frames()," herald ",scene._arrival.elapsed)
+			_cine_last = "herald"
+		return
+	var b: Node = scene._battle
+	if not is_instance_valid(b) or b.room_type!="boss" or b.enemies.is_empty() or b._campaign_stage==null:
+		return
+	var arena: Node = b._campaign_stage._herald
+	if arena==null or not b._pending_suprema_hits.is_empty():
+		return
+	var e: Dictionary = b._visible_enemy(0)
+	var hp := int(e.hp)
+	if absf(float(arena.damage)-(1.0-float(hp)/int(e.max_hp)))>0.001 and not _bell_mismatch:
+		_bell_mismatch = true
+		_check("sino_sincrono",false,"%s/%s, fissura %s"%[hp,e.max_hp,arena.damage])
+	var start_release: bool = not _bell_release and arena.victory_age>=0.59
+	if hp!=_bell_hp or start_release:
+		if _bell_hp<0:
+			print("ABERTURA_ARAUTO ",JSON.stringify({"hand":b.hand.map(func(card: Dictionary): return card.id),"intent":e.intent,"hp":hp,"seed":GameState.room_seed}))
+		_bell_release = start_release or _bell_release
+		_bell_hp = hp
+		print("SINO ",Engine.get_process_frames()," hp=",hp," dano=",snappedf(arena.damage,0.001)," fim=",arena.victory_age)
+		if _bell_images and not shots_dir.is_empty():
+			var frame := get_viewport().get_texture().get_image()
+			if frame!=null:
+				frame.save_png("%s/sino_%05d_hp_%s.png"%[shots_dir,Engine.get_process_frames(),hp])
+
+
+func _cine_frame() -> void:
+	# Registra o quadro efetivamente desenhado. A espera entre dois cliques
+	# do piloto de QA não pode servir de relógio para os toques e o áudio.
+	var scene := get_tree().current_scene
+	if scene == null or scene.name not in [&"Cistern",&"Witness",&"Tide"] or scene.get("stage") == null:
+		return
+	var view: Node = scene.stage
+	var marker := String(view.shot)
+	if scene.name == &"Cistern":
+		marker += "-%d-%d" % [view.received, view.answers]
+	if marker != _cine_last:
+		_cine_last = marker
+		print("CINE ", Engine.get_process_frames(), " ", marker, " ", snappedf(view.elapsed, 0.001))
+
+
 func _run() -> void:
+	if recording:
+		RenderingServer.frame_post_draw.connect(_cine_frame)
+	_bell_images = OS.get_cmdline_user_args().has("--bell-frames")
+	if recording or _bell_images:
+		RenderingServer.frame_post_draw.connect(_bell_frame)
 	if fast:
 		# Opcoes reais do jogador (menu Opcoes): velocidade e movimento.
 		GameState.battle_speed = 1.8
@@ -249,6 +347,13 @@ func _finish() -> void:
 		if bool(c["passed"]):
 			passed += 1
 	var payload := {
+		"watch_order": GameState.watch_order, "prologue_stage": GameState.prologue_stage,
+		"lantern_stage": GameState.lantern_stage,
+		"lantern_reply": GameState.lantern_reply,
+		"watch_plan": GameState.watch_plan, "council_stage": GameState.council_stage,
+		"cistern_stage": GameState.cistern_stage,
+		"witness_stage": GameState.witness_stage, "witness_first": GameState.witness_first,
+		"tide_stage":GameState.tide_stage, "tide_reply":GameState.tide_reply,
 		"mode": mode, "seed": seed_value, "entry": entry, "fresh": fresh,
 		"squad": desired_squad, "outcome": outcome,
 		"duration_sec": snappedf(float(Time.get_ticks_msec() - started_msec) / 1000.0, 0.1),
@@ -284,10 +389,427 @@ func _step() -> void:
 	var sname := String(scene.name)
 	if sname == "MainMenu":
 		await _step_menu(scene)
+	elif sname == "Prologue":
+		await _step_prologue(scene)
+	elif sname == "FirstOrder":
+		await _step_visit(scene)
+	elif sname == "Council":
+		await _step_council(scene)
+	elif sname == "Cistern":
+		await _step_cistern(scene)
+	elif sname == "Witness":
+		await _step_witness(scene)
+	elif sname == "Tide":
+		await _step_tide(scene)
 	elif sname == "TownScene":
 		await _step_town(scene)
 	else:
 		await _step_run(scene)
+
+
+func _advance_story(scene: Node) -> void:
+	if OS.get_cmdline_user_args().has("--story-keys") and scene.next.visible:
+		var before := "%s_%s_%d" % [scene.name, scene.chapter, scene.index]
+		await _key(KEY_SPACE)
+		await get_tree().process_frame
+		_check("espaco_" + before, not is_instance_valid(scene) or not scene.is_inside_tree() \
+				or before != "%s_%s_%d" % [scene.name, scene.chapter, scene.index])
+	else:
+		await _click_control(scene.target if scene.target.visible else scene.next)
+
+
+func _step_prologue(scene: Node) -> void:
+	if prologue_clock < 0:
+		prologue_clock = Time.get_ticks_msec()
+		prologue_auto = OS.get_cmdline_user_args().has("--prologue-auto")
+	if not prologue_auto and scene.automatic:
+		await _wait(0.48)
+		await _click_control(scene.auto)
+		await _wait(0.29)
+		_check("leitura_manual_" + scene.chapter, not scene.automatic)
+	await _wait(0.78 if prologue_auto else 1.3)
+	if not is_instance_valid(scene) or not scene.is_inside_tree():
+		return
+	var shot: String = scene.stage.shot
+	var label := "%s_%02d_%s" % [scene.chapter, scene.index, shot]
+	if prologue_auto and scene.seconds > 0:
+		await _shot(label)
+		var step_index: int = scene.index
+		while is_instance_valid(scene) and scene.is_inside_tree() and step_index == scene.index and scene.seconds > 0:
+			await _wait(0.05)
+		return
+	if shot in ["flash", "steam"]:
+		await _wait(0.4)
+		return
+	_note("prólogo: " + label)
+	if prologue_auto:
+		await _wait(1.65)
+	await _shot(label)
+	if shot == "choice":
+		var keyboard := OS.get_cmdline_user_args().has("--story-keys")
+		if not prologue_auto:
+			if keyboard:
+				await _key(KEY_1)
+			else:
+				await _click_control(scene.left)
+			await _wait(0.4)
+			_check("prologo_reflexo", scene.stage.shot == "choice" and scene.speech.text.contains("esquerda"), scene.speech.text.replace("\n", " "))
+			await _shot("reflexo")
+		if keyboard:
+			await _key(KEY_2)
+		else:
+			await _click_control(scene.right)
+	elif scene.target.visible:
+		await _advance_story(scene)
+		_check("prologo_" + shot, scene.stage.shot != shot)
+	else:
+		await _advance_story(scene)
+	await _wait(0.25)
+
+
+func _step_visit(scene: Node) -> void:
+	if visit_first or last_visit_id != scene.get_instance_id():
+		last_visit_id = scene.get_instance_id()
+		visit_first = false
+		visit_before = GameState._serialize_run().duplicate(true)
+		prologue_auto = OS.get_cmdline_user_args().has("--prologue-auto")
+		if not prologue_auto and scene.automatic and scene.auto.visible:
+			await _wait(0.33)
+			await _click_control(scene.auto)
+			await _wait(0.29)
+			_check("leitura_manual_visita", not scene.automatic)
+	await _wait(0.68)
+	if not is_instance_valid(scene) or not scene.is_inside_tree():
+		return
+	if scene.prompt.visible:
+		_check("visita_gravacao", false, scene.notice.text)
+		outcome = "parado_para_recarga"
+		return
+	var shot: String = scene.stage.shot
+	var tag := "%s_%02d_%s" % [scene.section, scene.index, shot]
+	_note("Véspera: " + tag)
+	if scene.chapter == visit_stop:
+		await _shot(tag)
+		_check("checkpoint_" + visit_stop, GameState.first_visit_available())
+		outcome = "parado_para_recarga"
+		return
+	if shot == "city":
+		await _shot(tag)
+		await _click_control(scene.guard if visit_order == "guard" else scene.archive)
+		await _wait(0.85)
+		_check("previa_ordem", scene.next.visible and scene.selected == visit_order and GameState.watch_order.is_empty())
+		await _shot("ordem_" + visit_order)
+		await _click_control(scene.next)
+		_check("ordem_gravada", scene.chapter == "report" and GameState.watch_order == visit_order)
+		return
+	if shot == "silence":
+		await _wait(0.77)
+		await _shot("mesa_resposta")
+		await _wait(0.80)
+		_check("resposta_dupla", visit_knocks == 2 and scene.echoes == 2)
+		return
+	if shot in ["strike", "open_plate", "palm"]:
+		_check("sem_avanco_" + shot, not scene.next.visible and not scene.target.visible)
+		await _shot(tag)
+		if shot == "open_plate":
+			await _wait(0.48)
+			await _shot("chapa_deslizando")
+		while is_instance_valid(scene) and scene.stage.shot == shot:
+			await _wait(0.06)
+		return
+	if shot in ["scraps", "ink", "back"]:
+		await _wait(1.59 if shot == "ink" else 0.96)
+	await _shot(tag)
+	if prologue_auto and scene.seconds > 0:
+		var step_index: int = scene.index
+		while is_instance_valid(scene) and scene.is_inside_tree() and step_index == scene.index and scene.seconds > 0:
+			await _wait(0.06)
+		return
+	if shot in ["tap", "again"]:
+		visit_knocks += 1
+	if recording:
+		await _wait(2.42 if scene.speech.text.length() > 49 else 1.26)
+	if shot == "touch":
+		var clue := OS.get_cmdline_user_args().has("--use-clue")
+		_check("escolha_da_janela", scene.use_clue.visible and GameState.lantern_reply.is_empty())
+		await _click_control(scene.use_clue if clue else scene.target)
+		_check("resposta_gravada", GameState.lantern_reply == (GameState.watch_order if clue else "touch"))
+		return
+	await _advance_story(scene)
+	await _wait(0.15)
+
+
+func _step_council(scene: Node) -> void:
+	if council_instance != scene.get_instance_id():
+		council_instance = scene.get_instance_id()
+		if visit_before.is_empty() or int(visit_before.floor) != GameState.current_floor:
+			visit_before = GameState._serialize_run().duplicate(true)
+		_check("entrada_conselho", GameState.council_available() and visit_before == GameState._serialize_run())
+		prologue_auto = OS.get_cmdline_user_args().has("--prologue-auto")
+		if not prologue_auto and scene.automatic and scene.auto.visible:
+			await _wait(0.23)
+			await _click_control(scene.auto)
+			_check("leitura_conselho", not scene.automatic)
+	if scene.prompt.visible:
+		_check("gravar_conselho", false, scene.notice.text)
+		outcome = "parado_para_recarga"
+		return
+	var shot: String = scene.stage.shot
+	var step_index: int = scene.index
+	var tag := "%s_%02d_%s" % [scene.page, scene.index, shot]
+	_note("Conselho " + tag)
+	if scene.chapter == council_stop:
+		await _wait(0.61)
+		await _shot(tag)
+		_check("checkpoint_" + council_stop, GameState.council_available() and GameState.council_stage == council_stop)
+		outcome = "parado_para_recarga"
+		return
+	if shot == "plans":
+		await _wait(0.65)
+		await _shot(tag)
+		await _key(KEY_2 if city_plan == "escort" else KEY_1)
+		await _wait(0.44)
+		_check("sem_ordem_automatica", scene.next.visible and scene.selected != city_plan and GameState.watch_plan.is_empty())
+		await _key(KEY_ESCAPE)
+		await _wait(0.14)
+		_check("voltar_na_ordem", scene.selected == "" and not scene.next.visible and GameState.watch_plan.is_empty())
+		if OS.get_cmdline_user_args().has("--choose-picture"):
+			await _click_control(scene.images[0 if city_plan == "escort" else 1])
+		else:
+			await _click_control(scene.escort if city_plan == "escort" else scene.windows)
+		await _wait(0.71)
+		_check("previa_conselho", scene.next.visible and scene.selected == city_plan and GameState.watch_plan.is_empty())
+		await _shot("plano_" + city_plan)
+		if recording:
+			await _wait(3.4)
+		await _click_control(scene.next)
+		_check("ordem_conselho", GameState.watch_plan == city_plan and GameState.council_stage == "answer")
+		return
+	if shot in ["ink", "give"]:
+		await _wait(1.54 if shot == "ink" else 0.86)
+		await _shot(tag)
+		while is_instance_valid(scene) and scene.is_inside_tree() and scene.index == step_index and scene.seconds > 0:
+			await _wait(0.055)
+		return
+	await _wait(1.15 if shot in ["score", "bridge", "street", "stroke"] else 0.63)
+	if not is_instance_valid(scene) or not scene.is_inside_tree() or scene.index != step_index:
+		return
+	await _shot(tag)
+	if prologue_auto and scene.automatic and scene.seconds > 0:
+		while is_instance_valid(scene) and scene.is_inside_tree() and scene.index == step_index and scene.seconds > 0:
+			await _wait(0.08)
+		return
+	if recording:
+		await _wait(clampf(scene.speech.text.length() * 0.041, 1.12, 3.7))
+	if shot == "gate":
+		_check("bilhete_gravado", GameState.council_stage == "sealed" and GameState.watch_plan == city_plan)
+	await _advance_story(scene)
+	await _wait(0.13)
+
+
+func _step_cistern(scene: Node) -> void:
+	if cistern_instance != scene.get_instance_id():
+		cistern_instance = scene.get_instance_id()
+		if visit_before.is_empty() or int(visit_before.floor) != GameState.current_floor:
+			visit_before = GameState._serialize_run().duplicate(true)
+		_check("entrada_cisterna", GameState.cistern_available() and visit_before == GameState._serialize_run())
+		prologue_auto = OS.get_cmdline_user_args().has("--prologue-auto")
+	if scene.prompt.visible:
+		_check("gravar_cisterna", false, scene.notice.text)
+		outcome = "parado_para_recarga"
+		return
+	if not prologue_auto and scene.automatic and scene.auto.visible:
+		await _click_control(scene.auto)
+		_check("leitura_cisterna", not scene.automatic)
+	var shot: String = scene.stage.shot
+	var tag := "cisterna_%s_%02d_%s" % [scene.chapter, scene.index, shot]
+	_note("Cisterna " + tag)
+	if scene.chapter == cistern_stop:
+		await _wait(0.49)
+		await _shot(tag)
+		_check("checkpoint_" + cistern_stop, GameState.cistern_available() and GameState.cistern_stage == cistern_stop)
+		outcome = "parado_para_recarga"
+		return
+	var key := OS.get_cmdline_user_args().has("--cistern-keys")
+	var held: bool = shot in scene.Text.WAIT
+	var delay: float = {"wipe": 0.73, "wood": 1.19, "ink": 2.55, "gone": 1.23, "rush": 1.61, "blue": 2.41, "pipe": 1.17}.get(shot, 0.62)
+	await _wait(delay)
+	if not is_instance_valid(scene) or not scene.is_inside_tree() or scene.stage.shot != shot:
+		return
+	await _shot(tag)
+	if scene.target.visible:
+		_check("marcador_" + shot, scene.target.get_global_rect().has_point(scene.stage.marker()))
+	if held or (prologue_auto and scene.automatic and scene.seconds > 0):
+		while is_instance_valid(scene) and scene.is_inside_tree() and scene.stage.shot == shot and scene.seconds > 0:
+			await _wait(0.062)
+		return
+	if recording:
+		await _wait(clampf(scene.speech.text.length() * 0.05, 1.5, 4.3))
+	if shot == "reply":
+		for i in 2:
+			if key:
+				await _key(KEY_SPACE)
+			else:
+				await _click(scene.stage.marker())
+			await _wait(0.22)
+			_check("resposta_%d" % i, scene.stage.sent.size() == i + 1)
+			if scene.stage.sent.size() != i + 1:
+				outcome = "parado_para_recarga"
+				return
+			await _shot("toque_%d" % i)
+			await _wait(0.26)
+		while is_instance_valid(scene) and scene.stage.shot == "reply" and scene.stage.elapsed < 30:
+			await _wait(0.08)
+		_check("sinal_completo", is_instance_valid(scene) and scene.stage.answers == 2 and scene.stage.shot != "reply")
+		return
+	if shot == "watch" and OS.get_cmdline_user_args().has("--inspect-spoon"):
+		if key:
+			await _key(KEY_2)
+		else:
+			await _click_control(scene.spoon)
+		_check("inspecao_da_colher", scene.stage.shot == "spoon" and not scene.extra.visible)
+		return
+	if shot == "still" and OS.get_cmdline_user_args().has("--hear-again"):
+		await _click_control(scene.extra)
+		_check("ouvir_de_novo", scene.stage.replay >= 0.0)
+		await _wait(2.78)
+	if key:
+		await _key(KEY_SPACE)
+	elif scene.target.visible:
+		await _click(scene.stage.marker())
+	else:
+		await _click_control(scene.next)
+	await _wait(0.07)
+
+
+func _step_witness(scene: Node) -> void:
+	var opts := OS.get_cmdline_user_args()
+	if witness_instance != scene.get_instance_id():
+		witness_instance = scene.get_instance_id()
+		if visit_before.is_empty() or int(visit_before.floor) != GameState.current_floor:
+			visit_before = GameState._serialize_run().duplicate(true)
+		_check("entrada_testemunha", GameState.witness_available() and visit_before == GameState._serialize_run())
+		prologue_auto = opts.has("--prologue-auto")
+	if scene.prompt.visible:
+		_check("gravar_testemunha",false,scene.notice.text)
+		outcome = "parado_para_recarga"
+		return
+	if not prologue_auto and scene.automatic and scene.auto.visible:
+		# Após Continuar, o contêiner precisa de um quadro de layout antes do
+		# primeiro clique no canto superior, sobretudo em 1920 × 1080.
+		await get_tree().process_frame
+		await _wait(0.36)
+		await _click_control(scene.auto)
+		await _wait(0.16)
+		_check("leitura_testemunha",not scene.automatic)
+	var shot: String = scene.stage.shot
+	var tag := "testemunha_%s_%02d_%s" % [scene.chapter,scene.index,shot]
+	_note("Testemunha " + tag)
+	if scene.chapter == witness_stop:
+		await _wait(0.51)
+		await _shot(tag)
+		_check("checkpoint_" + witness_stop,GameState.witness_available() and GameState.witness_stage == witness_stop)
+		outcome = "parado_para_recarga"
+		return
+	var key := opts.has("--witness-keys")
+	var held: bool = shot in scene.Text.WAIT
+	var delay: float = {"appear":1.76,"unfold":0.39,"turn":1.14,"door":1.61,"compare":1.03}.get(shot,0.68)
+	await _wait(delay)
+	if not is_instance_valid(scene) or not scene.is_inside_tree() or scene.stage.shot != shot:
+		return
+	await _shot(tag)
+	_check("linhas_" + shot,scene.speech.get_line_count() <= 3)
+	if held or (prologue_auto and scene.automatic and scene.seconds > 0):
+		while is_instance_valid(scene) and scene.is_inside_tree() and scene.stage.shot == shot and scene.seconds > 0:
+			await _wait(0.062)
+		return
+	if recording:
+		await _wait(clampf(scene.speech.text.length()*0.055,1.76,4.7))
+	if shot=="choose":
+		var reverse := opts.has("--receipt-first")
+		if key:
+			await _key(KEY_2 if reverse else KEY_1)
+		else:
+			await _click_control(scene.receipt_area if reverse else scene.score_area)
+		_check("escolha_livro",GameState.witness_first == ("receipt" if reverse else "score"))
+		return
+	if shot=="compare":
+		_check("ambos_examinados",GameState.witness_first in ["score","receipt"] and GameState.witness_stage=="match")
+	elif shot=="promise":
+		_check("comparar_a_promessa",scene.speech.text.contains("só por uma noite"))
+	elif shot=="word":
+		_check("bilhete_azul",scene.speech.text.contains("Solto."))
+	elif shot=="door":
+		_check("expedicao_igual",GameState._serialize_run()==visit_before)
+	if key:
+		await _key(KEY_SPACE)
+	else:
+		await _click_control(scene.target if scene.target.visible else scene.next)
+	await _wait(0.07)
+
+
+func _step_tide(scene: Node) -> void:
+	var opts := OS.get_cmdline_user_args()
+	if tide_instance != scene.get_instance_id():
+		tide_instance = scene.get_instance_id()
+		if visit_before.is_empty() or int(visit_before.floor) != GameState.current_floor:
+			visit_before = GameState._serialize_run().duplicate(true)
+		_check("entrada_mare",GameState.tide_available() and visit_before == GameState._serialize_run())
+		prologue_auto = opts.has("--prologue-auto")
+		await get_tree().process_frame
+	if scene.prompt.visible:
+		_check("gravar_mare",false,scene.notice.text)
+		outcome = "parado_para_recarga"
+		return
+	if not prologue_auto and scene.automatic and scene.auto.visible:
+		await _wait(0.33)
+		await _click_control(scene.auto)
+		await _wait(0.13)
+		_check("leitura_mare",not scene.automatic)
+	var shot: String = scene.stage.shot
+	var tag := "mare_%s_%02d_%s" % [scene.chapter,scene.index,shot]
+	_note("Maré " + tag)
+	if scene.chapter == tide_stop:
+		await _wait(0.46)
+		await _shot(tag)
+		_check("marco_" + tide_stop,GameState.tide_available() and GameState.tide_stage == tide_stop)
+		outcome = "parado_para_recarga"
+		return
+	var key := opts.has("--tide-keys")
+	var held: bool = shot in scene.Text.WAIT
+	var delay: float = {"open":0.69,"tug":0.76,"toll":0.83,"pencil":1.31,"ink":1.93,"listen":0.79}.get(shot,0.71)
+	await _wait(minf(delay,scene.seconds*0.52) if held else delay)
+	if not is_instance_valid(scene) or not scene.is_inside_tree() or scene.stage.shot != shot:
+		return
+	await _shot(tag)
+	_check("tamanho_"+shot,scene.speech.get_line_count() <= 2 and scene.next.size.x<=320 and scene.primary.size.x<=320)
+	if held or (prologue_auto and scene.automatic and scene.seconds > 0):
+		while is_instance_valid(scene) and scene.is_inside_tree() and scene.stage.shot==shot and scene.seconds>0:
+			await _wait(0.048)
+		return
+	if recording:
+		await _wait(clampf(scene.speech.text.length()*0.052,2.27,4.68))
+	if shot in ["choice","ask"]:
+		var second := opts.has("--tide-show") if shot=="choice" else not opts.has("--tide-echo")
+		if key:
+			await _key(KEY_2 if second else KEY_1)
+		else:
+			await _click_control(scene.secondary if second else scene.primary)
+		await _wait(0.13)
+		if shot=="choice":
+			_check("dizer_ou_exibir",GameState.tide_reply == ("show" if second else "say"))
+		else:
+			_check("pergunta",scene.stage.shot == ("call" if second else "old"))
+		return
+	if shot in ["leave","end"]:
+		_check("sem_cobrar_"+shot,GameState._serialize_run()==visit_before)
+	if shot=="nina":
+		_check("coisa_nova",scene.speech.text=="Mãe. Isso é um balde." and GameState.run_pending_act2)
+	if key:
+		await _key(KEY_SPACE)
+	else:
+		await _click_control(scene.target if scene.target.visible else scene.next)
+	await _wait(0.07)
 
 
 func _step_menu(scene: Node) -> void:
@@ -411,12 +933,32 @@ func _find_battle(scene: Node) -> Node:
 
 
 func _step_run(scene: Node) -> void:
+	var arrival: Control = scene.get("_arrival")
+	if is_instance_valid(arrival):
+		await _wait(1.68)
+		if is_instance_valid(arrival):
+			await _shot("arauto_entrada")
+			_check("arauto_antes_da_mao",GameState.ui_lock and _find_battle(scene)==null)
+			if OS.get_cmdline_user_args().has("--skip-herald"):
+				await _key(KEY_SPACE)
+			else:
+				while is_instance_valid(arrival):
+					await _wait(0.08)
+		return
 	# Modal do Ato 2.
 	var act2: Variant = scene.get("act2_modal")
 	if act2 != null and (act2 as Control).visible:
 		rooms_log.append({"room": "transicao_ato2", "hp": GameState.squad_hp,
 			"act": GameState.current_act, "floor": GameState.current_floor})
+		if recording:
+			_note("Depois da praia")
+			await _wait(5.4)
 		await _shot("ato2_modal")
+		if GameState.witness_stage=="done":
+			_check("coda_antes_da_descida",GameState.tide_stage=="done" and GameState.run_pending_act2)
+		if tide_stop=="done":
+			outcome = "parado_para_recarga"
+			return
 		if descend and mode != "retreat":
 			_note("ato2: descer ao Abismo do Eclipse")
 			await _click_control(_find_button(act2, "DESCER AO ATO 2"))
@@ -430,11 +972,18 @@ func _step_run(scene: Node) -> void:
 	if summary != null and (summary as Control).visible:
 		var ret := _find_button(summary, "Retornar à Cidade-Farol")
 		if ret != null:
+			if recording:
+				_note("De volta a Véspera")
+				await _wait(5.6)
 			await _shot("resumo")
 			_note("resumo visivel: runs=%d won=%d cycle=%d hp=%d" % [
 				GameState.runs_completed, GameState.runs_won, GameState.cycle, GameState.squad_hp])
 			await _click_control(ret)
 			await _wait(1.6)
+			if recording and get_tree().current_scene.name==&"TownScene":
+				_note("Nas ruas de Véspera")
+				await _wait(2.65)
+				await _shot("vespera")
 			if outcome == "":
 				outcome = "resumo_confirmado"
 			return
@@ -469,8 +1018,122 @@ func _step_run(scene: Node) -> void:
 		await _step_shop(scene)
 		return
 	# Mapa: escolher no disponivel (ou recuar, conforme modo).
+	if OS.get_cmdline_user_args().has("--start-council") and GameState.can_visit_council():
+		await _wait(0.75)
+		var summon := _find_button(scene, "Reunir conselho")
+		_check("conselho_mapa_antigo", summon != null)
+		if summon == null:
+			outcome = "parado_para_recarga"
+			return
+		visit_before = GameState._serialize_run().duplicate(true)
+		await _shot("antes_conselho")
+		await _click_control(summon)
+		return
 	if stop_after_rooms >= 0 and GameState.run_floors_cleared >= stop_after_rooms \
 			and GameState.run_active:
+		if GameState.prologue_stage == "recorded" and (GameState.current_floor == 1 or GameState.lantern_stage == "seen"):
+			await _wait(0.7)
+			_note("Mapa final " + GameState.lantern_stage)
+			var completed := GameState.witness_stage == "done"
+			await _shot("mapa_testemunha" if completed else ("mapa_lucia" if GameState.current_floor == 1 else "mapa_cisterna"))
+			if GameState.current_act==2 and GameState.current_floor==0:
+				_check("primeiro_mapa_ato_2",not GameState.run_pending_act2 and not GameState.available_node_ids.is_empty())
+				visit_before = GameState._serialize_run().duplicate(true)
+			else:
+				_check("prologo_mapa", GameState.last_room_cleared and GameState.run_floors_cleared >= 1 and not GameState.available_node_ids.is_empty())
+			if not visit_before.is_empty() and int(visit_before.floor) == GameState.current_floor:
+				_check("recursos_preservados", visit_before == GameState._serialize_run())
+				_check("decisao_preservada", GameState.watch_order == visit_order)
+				var journal := _find_button(scene, "Caderno do Vigia")
+				_check("caderno", journal != null)
+				if journal != null:
+					await _click_control(journal)
+					await _wait(0.4)
+					_check("caderno_aberto", journal.text == "Voltar ao mapa")
+					var beach := GameState.tide_stage=="done"
+					var shoe := GameState.tide_stage=="trail" or beach
+					if beach:
+						await _shot("caderno_almirante")
+						var hat_page := _find_button(scene,"O sapato esquerdo")
+						_check("setima_pagina",hat_page!=null)
+						if hat_page!=null:
+							await _click_control(hat_page)
+							await _wait(0.4)
+					if shoe:
+						await _shot("caderno_sapato")
+						if recording:
+							await _wait(6.5)
+						var shoe_page := _find_button(scene,"A testemunha")
+						_check("sexta_pagina",shoe_page!=null)
+						if shoe_page!=null:
+							await _click_control(shoe_page)
+							await _wait(0.4)
+					if completed:
+						_note("Caderno de Sera")
+						await _shot("caderno_testemunha")
+						if recording:
+							await _wait(9.4)
+						var witness_page := _find_button(scene,"Cisterna dos Ecos")
+						_check("quinta_pagina",witness_page != null)
+						if witness_page != null:
+							await _click_control(witness_page)
+							await _wait(0.4)
+					if GameState.cistern_stage == "done":
+						_note("Caderno de Bento")
+						await _shot("caderno_bento")
+						if recording:
+							await _wait(5.35)
+						var name_page := _find_button(scene, "Quem fica")
+						_check("quarta_pagina", name_page != null)
+						if name_page != null:
+							await _click_control(name_page)
+							await _wait(0.38)
+					if GameState.council_stage == "done":
+						_check("conselho_encerrado", GameState.watch_plan == city_plan and not GameState.can_visit_council())
+						await _shot("caderno_plano_" + GameState.watch_plan)
+						_note("Caderno do conselho")
+						if recording:
+							await _wait(4.6)
+						var light := _find_button(scene, "Lanterna de Alden")
+						_check("terceira_pagina", light != null)
+						if light != null:
+							await _click_control(light)
+							await _wait(0.36)
+					if not GameState.lantern_stage.is_empty():
+						await _shot("caderno_lanterna_" + GameState.lantern_stage)
+						_note("Caderno da lanterna")
+						if recording:
+							await _wait(3.5)
+						var page := _find_button(scene, "Primeira ordem")
+						_check("segunda_pagina", page != null)
+						if page != null:
+							await _click_control(page)
+							await _wait(0.35)
+							var label := "Quem fica" if GameState.council_stage == "done" else "Lanterna de Alden"
+							if GameState.cistern_stage == "done":
+								label = "Cisterna dos Ecos"
+							if completed:
+								label = "O Almirante" if beach else ("O sapato esquerdo" if shoe else "A testemunha")
+							_check("virar_pagina",page.text==label)
+					await _shot("caderno_" + visit_order)
+					if completed:
+						var first := _find_button(scene,"O Almirante" if beach else ("O sapato esquerdo" if shoe else "A testemunha"))
+						_check("voltar_ao_bilhete", first != null)
+						if first != null:
+							await _click_control(first)
+							_check("ciclo_do_caderno",first.text == ("O sapato esquerdo" if beach else ("A testemunha" if shoe else "Cisterna dos Ecos")))
+					elif GameState.cistern_stage == "done":
+						var last := _find_button(scene, "Cisterna dos Ecos")
+						if last != null:
+							await _click_control(last)
+							_check("ciclo_do_caderno", last.text == "Quem fica")
+					elif GameState.council_stage == "done":
+						var council := _find_button(scene, "Quem fica")
+						if council != null:
+							await _click_control(council)
+							_check("ciclo_do_caderno", council.text == "Lanterna de Alden")
+					await _click_control(journal)
+					_check("caderno_fechado", journal.text == "Caderno do Vigia")
 		outcome = "parado_para_recarga"
 		_note("parando apos %d salas para teste de recarga" % GameState.run_floors_cleared)
 		return
@@ -572,11 +1235,32 @@ func _step_battle(scene: Node, battle: Node) -> void:
 	if key != _battle_key:
 		_battle_key = key
 		_last_enemy_hp_total = -1
+		# Uma morte por corrosão pode trocar de cena antes da espera do piloto.
+		battle.tree_exiting.connect(_track_damage.bind(battle),CONNECT_ONE_SHOT)
 		rooms_log.append({"room": String(battle.get("room_type")), "act": GameState.current_act,
 			"floor": GameState.current_floor, "hp_start": GameState.squad_hp,
 			"enemies": (battle.get("enemies") as Array).map(func(e): return String(e["name"]) + ":" + str(int(e["hp"])))})
 		_note("combate: %s" % key)
+		if GameState.in_prologue_battle():
+			_check("prologo_sentinela", rooms_log.back()["enemies"] == ["Sentinela Oca:56"])
+			if prologue_clock >= 0 and prologue_auto and time_scale == 1.0:
+				_note("tempo até combate (s): %.2f" % ((Time.get_ticks_msec() - prologue_clock) / 1000.0))
+			await _wait(1.8)
+		if key=="1-8-boss" and (_bell_images or recording):
+			await _wait(1.70)
+			if battle._campaign_stage!=null:
+				_check("nave_do_arauto",is_instance_valid(battle._campaign_stage._herald))
 		await _shot("combate_" + key)
+		_check("lanterna_na_sala_" + key, (battle.lantern != null) == GameState.in_lantern_battle())
+	if battle.lantern != null and last_glass != battle.lantern.count:
+		last_glass = battle.lantern.count
+		_note("Lanterna de Alden %d/4" % last_glass)
+		await _wait(0.46)
+		await _shot("vidros_%d" % last_glass)
+		if recording:
+			await _wait(0.46)
+	if not is_instance_valid(battle):
+		return
 	_track_damage(battle)
 	# Modal de epifania: confirmar pela interface.
 	var epi: Variant = battle.get("epiphany_modal")
@@ -591,6 +1275,8 @@ func _step_battle(scene: Node, battle: Node) -> void:
 	# Recompensa: escolher carta pela heuristica ou pular.
 	var reward: Variant = battle.get("reward_modal")
 	if reward != null and (reward as Control).visible:
+		if battle.lantern != null:
+			_check("janela_completa", battle.lantern.count == 4)
 		await _choose_reward(reward)
 		await _wait(1.0)
 		return
@@ -600,6 +1286,10 @@ func _step_battle(scene: Node, battle: Node) -> void:
 	if GameState.ui_lock or float(battle.get("victory_delay")) > 0.0 \
 			or float(battle.get("defeat_delay")) > 0.0:
 		await _wait(0.4)
+		return
+	# Durante o corte, o jogo ignora as teclas. Não contabilizar tentativas.
+	if battle._is_suprema_blocking_input():
+		await _wait(0.09)
 		return
 	if mode == "defeat":
 		# Derrota natural: nao jogar cartas, apenas encerrar turnos.
@@ -618,7 +1308,8 @@ func _step_battle(scene: Node, battle: Node) -> void:
 			int(battle.get("turn")), GameState.squad_hp, int(battle.get("squad_shield"))])
 		await _key(KEY_SPACE)
 		await _wait(1.0)
-		_track_damage(battle)
+		if is_instance_valid(battle):
+			_track_damage(battle)
 		return
 	# Alvo por clique no botao do inimigo, carta pela tecla numerica.
 	var target := int(choice["target"])
@@ -629,10 +1320,23 @@ func _step_battle(scene: Node, battle: Node) -> void:
 			await _wait(0.35)
 	var idx := int(choice["idx"])
 	var card: Dictionary = (battle.get("hand") as Array)[idx]
+	if recording and OS.get_cmdline_user_args().has("--read-cards") and idx<battle.card_nodes.size():
+		# A captura fora da tela usa o ponteiro local do ensaio de cartas.
+		# O centro da face coincide com o alvo mesmo com a janela escondida.
+		var pointer: Vector2 = battle._qa510_card_center_global(idx)
+		battle._qa510_cursor = battle.hand_area.get_global_transform().affine_inverse() * pointer
+		battle._qa510_event("hover_idx",str(idx))
+		await _wait(0.88)
+		if not is_instance_valid(battle) or battle.battle_over:
+			return
+		print("CARTA ",Engine.get_process_frames()," ",card.get("id","")," hover=",battle.hovered_card_idx," alvo=",idx)
+		_check("previa_"+str(card.get("id","")),battle.hovered_card_idx==idx)
+		battle._qa510_cursor = Vector2(-9999,-9999)
 	cards_played[String(card.get("id", "?"))] = int(cards_played.get(String(card.get("id", "?")), 0)) + 1
 	await _key(KEY_1 + idx)
 	await _wait(0.75)
-	_track_damage(battle)
+	if is_instance_valid(battle):
+		_track_damage(battle)
 
 
 func _maybe_suprema(battle: Node) -> bool:

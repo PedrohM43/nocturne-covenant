@@ -4,6 +4,10 @@ signal battle_finished(won: bool)
 signal hud_dirty
 
 var room_type: String = "combat" # "combat", "elite", "boss"
+const LanternCue := preload("res://scripts/ui/LanternCue.gd")
+var lantern: LanternCue
+const CompanionCue := preload("res://scripts/ui/CompanionCue.gd")
+var companions: CompanionCue
 
 const SeraStage := preload("res://scripts/ui/SeraStage594B.gd")
 const CAMPAIGN_STAGE_PATH := "res://scripts/d1/CampaignStage.gd"
@@ -21,6 +25,9 @@ var _pending_stage_victory: bool = false
 var _suprema_defer_hits: bool = false
 var _suprema_impact_timer: float = 0.0
 var _pending_suprema_hits: Array = []
+# A Suprema ofensiva do trio usa a mesma apresentação diferida de uma carta.
+var _suprema_contact: Dictionary = {}
+const SUPREMA_VALUE_LAYER := 60
 var _in_enemy_action: bool = false
 var _enemy_hits: Array[Dictionary] = []
 var _unshown_hits: Array[Dictionary] = []
@@ -383,6 +390,7 @@ var _drag_pos: Vector2 = Vector2.ZERO
 var _drag_vel: Vector2 = Vector2.ZERO
 var _drag_target_enemy: int = -1
 var _drag_consumed_click: bool = false
+var _suprema_cancelled_press := false
 # Fase 5.12: maquina de estados, zonas de soltura, inspecao e fisica.
 var _card_ctrl := CardInteractionController.new()
 var _drag_zone: int = CardInteractionController.ZONE_CANCEL
@@ -418,6 +426,14 @@ func _ready() -> void:
 	_setup_enemies()
 	_setup_deck()
 	_build_ui()
+	if GameState.in_lantern_battle():
+		lantern = LanternCue.new()
+		add_child(lantern)
+		lantern.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	elif not GameState.in_prologue_battle() and is_instance_valid(_campaign_stage):
+		companions = CompanionCue.new()
+		add_child(companions)
+		companions.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_build_pile_modal()
 	_inspect_view = CardInspectionView.new()
 	_inspect_view.z_index = 55
@@ -445,6 +461,10 @@ func _process(delta: float) -> void:
 	_sync_stage()
 	_sync_campaign_stage_layout()
 	var suprema_active := _is_suprema_blocking_input()
+	if lantern != null:
+		lantern.visible = not suprema_active
+	if companions != null:
+		companions.advance(delta, suprema_active or _speech_covered(), battle_over or defeat_pending or GameState.squad_hp <= 0)
 	if _suprema_impact_timer > 0.0:
 		_suprema_impact_timer = maxf(0.0, _suprema_impact_timer - delta)
 		if _suprema_impact_timer <= 0.0:
@@ -456,10 +476,13 @@ func _process(delta: float) -> void:
 		_was_suprema_playing = false
 		_suppress_legacy_cutin = false
 		_flush_pending_suprema_hits()
+		if is_instance_valid(_caption_canvas):
+			_caption_canvas.z_index = 0
 		if _pending_stage_victory:
 			_pending_stage_victory = false
 			if _campaign_stage != null and _campaign_stage.has_method("play_victory"):
 				_campaign_stage.call("play_victory")
+				_hold_bell_release()
 	# Toque longo: abre a inspecao ampliada sem jogar a carta ao soltar.
 	if _press_card_idx >= 0 and not _press_previewed and not _drag_active:
 		_press_time += delta
@@ -581,7 +604,7 @@ func _process(delta: float) -> void:
 		if banner_life <= 0.0 and banner_lbl != null:
 			banner_lbl.visible = false
 
-	if combo_dmg_timer > 0.0:
+	if combo_dmg_timer > 0.0 and _suprema_contact.is_empty():
 		combo_dmg_timer = maxf(0.0, combo_dmg_timer - dt)
 		if combo_dmg_timer <= 0.0:
 			combo_dmg_total = 0
@@ -632,7 +655,7 @@ func _process(delta: float) -> void:
 		if hovered_card_idx >= 0 and hovered_card_idx < hand.size() and _hover_sfx_cd <= 0.0 and not red_motion:
 			var hprof := CardMotionProfiles.profile_for(String(hand[hovered_card_idx].get("id", "")),
 				String(hand[hovered_card_idx].get("owner", "neutral")))
-			AudioManager.play(String(hprof.get("sfx_hover", "ui_click")))
+			_battle_sound(String(hprof.get("sfx_hover", "ui_click")))
 			_hover_sfx_cd = 0.22
 	var hp_now := visible_hp()
 	var squad_hit := _last_squad_hp >= 0 and hp_now < _last_squad_hp
@@ -1051,7 +1074,7 @@ func _process(delta: float) -> void:
 					fl["t"] = 0.0
 					fl["dur"] = CARD_EXHAUST_DUR
 					fl["from"] = Vector2(fl["to"])
-					AudioManager.play("stress")
+					_battle_sound("stress")
 					_spawn_exhaust_embers(Vector2(fl["to"]), Color(fl.get("col", UITokens.HP_ENEMY)))
 					if not _vfx_frames("card54_exhaust").is_empty():
 						_spawn_card_vfx("card54_exhaust", Vector2(fl["to"]), 180.0)
@@ -1965,14 +1988,15 @@ func _setup_enemies() -> void:
 		else:
 			enemies.append(_make_enemy("Guardião do Abismo", 92 + floor_scale * 5, "res://assets/enemies/guardiao_do_abismo.png", "elite", 13, 5, 4))
 	else:
-		var roll := randi() % 3
+		var roll := 1 if GameState.in_prologue_battle() else randi() % 3
 		var prefix := "Abissal " if act >= 2 else ""
 		if roll == 0:
 			enemies.append(_make_enemy(prefix + "Horror da Maré A", 42 + floor_scale * 4, "res://assets/enemies/abissal_horror_da_mare.png" if act >= 2 else "res://assets/enemies/horror_da_mare.png", "normal", 8 + (3 if act >= 2 else 0), 3, 4))
 			enemies.append(_make_enemy(prefix + "Horror da Maré B", 36 + floor_scale * 3, "res://assets/enemies/abissal_horror_da_mare.png" if act >= 2 else "res://assets/enemies/horror_da_mare.png", "normal", 7 + (2 if act >= 2 else 0), 3, 3))
 		elif roll == 1:
 			enemies.append(_make_enemy(prefix + "Sentinela Oca", 56 + floor_scale * 4, "res://assets/enemies/abissal_sentinela_oca.png" if act >= 2 else "res://assets/enemies/sentinela_oca.png", "normal", 10 + (3 if act >= 2 else 0), 4, 4))
-			enemies.append(_make_enemy(prefix + "Eco Rastejante", 32 + floor_scale * 3, "res://assets/enemies/abissal_eco_rastejante.png" if act >= 2 else "res://assets/enemies/eco_rastejante.png", "normal", 6 + (2 if act >= 2 else 0), 2, 3))
+			if not GameState.in_prologue_battle():
+				enemies.append(_make_enemy(prefix + "Eco Rastejante", 32 + floor_scale * 3, "res://assets/enemies/abissal_eco_rastejante.png" if act >= 2 else "res://assets/enemies/eco_rastejante.png", "normal", 6 + (2 if act >= 2 else 0), 2, 3))
 		else:
 			enemies.append(_make_enemy(prefix + "Predador da Espiral", 74 + floor_scale * 5, "res://assets/enemies/abissal_predador_da_espiral.png" if act >= 2 else "res://assets/enemies/predador_da_espiral.png", "normal", 11 + (3 if act >= 2 else 0), 4, 4))
 
@@ -2186,6 +2210,8 @@ func _build_ui() -> void:
 				_campaign_stage = st_node as Node
 				_campaign_stage.name = "CampaignStage"
 				_campaign_stage_clip.add_child(_campaign_stage)
+				if _campaign_stage.has_signal("hero_suprema_impact"):
+					_campaign_stage.connect("hero_suprema_impact",_on_hero_suprema_impact)
 				if _campaign_stage.has_method("setup_encounter"):
 					_campaign_stage.call("setup_encounter", GameState.current_act, room_type, GameState.selected_squad, enemies)
 				bg.visible = false
@@ -2369,7 +2395,7 @@ func _build_ui() -> void:
 	speed_btn.pressed.connect(func():
 		if _consume_drag_click():
 			return
-		AudioManager.play("ui_click")
+		_battle_sound("ui_click")
 		GameState.battle_speed = 1.0 if GameState.battle_speed > 1.2 else 1.8
 		speed_btn.text = "2x" if GameState.battle_speed > 1.2 else "1x"
 	)
@@ -2702,7 +2728,7 @@ func _build_ui() -> void:
 			if _consume_drag_click() or _is_suprema_blocking_input():
 				return
 			if int(enemies[idx]["hp"]) > 0:
-				AudioManager.play("ui_click")
+				_battle_sound("ui_click")
 				selected_target = idx
 				_show_banner("Alvo: %s" % enemies[idx]["name"], 1.0)
 				_refresh_ui()
@@ -3111,13 +3137,13 @@ func _build_ui() -> void:
 	draw_gauge.pressed_gauge.connect(func():
 		if _consume_drag_click():
 			return
-		AudioManager.play("ui_click")
+		_battle_sound("ui_click")
 		_open_pile_modal(true)
 	)
 	discard_gauge.pressed_gauge.connect(func():
 		if _consume_drag_click():
 			return
-		AudioManager.play("ui_click")
+		_battle_sound("ui_click")
 		_open_pile_modal(false)
 	)
 
@@ -3430,8 +3456,20 @@ func _sync_campaign_stage_layout() -> void:
 	_campaign_stage_anchors_ready = true
 
 
+func _on_hero_suprema_impact() -> void:
+	if not _suprema_contact.is_empty():
+		# Os clarões do corte chegam a z=58. O valor entra só depois da faixa.
+		if is_instance_valid(_caption_canvas):
+			_caption_canvas.z_index = SUPREMA_VALUE_LAYER
+		_flush_pending_suprema_hits()
+
+
 func _flush_pending_suprema_hits() -> void:
 	_suprema_impact_timer = 0.0
+	if not _suprema_contact.is_empty():
+		var release := _suprema_contact
+		_suprema_contact = {}
+		_present_contact(release)
 	if _pending_suprema_hits.is_empty():
 		return
 	var hits := _pending_suprema_hits.duplicate()
@@ -3473,6 +3511,10 @@ func _sync_campaign_stage_combat_state() -> void:
 		else:
 			enemies_view.append(ev)
 	_campaign_stage.call("sync_combat_state", GameState.stress, GameState.breakdown, enemies_view, selected_target)
+	# O sino acompanha o PV visível. As Supremas retêm a pista até o contato.
+	if not hold_dead and room_type=="boss" and GameState.current_act==1 \
+			and not enemies_view.is_empty() and _campaign_stage.has_method("sync_herald"):
+		_campaign_stage.call("sync_herald",int(enemies_view[0].hp),int(enemies_view[0].max_hp))
 
 
 # Dump de geometria para o auditor visual: cada retangulo medido pelo proprio
@@ -3616,7 +3658,7 @@ func _trigger_insufficient_energy_fx(idx: int) -> void:
 	_ap_deny_t = CARD_DENY_DUR
 	if idx >= 0 and idx < card_nodes.size() and is_instance_valid(card_nodes[idx]):
 		card_nodes[idx].set_meta("deny_t", CARD_DENY_DUR)
-	AudioManager.play("ui_click")
+	_battle_sound("ui_click")
 
 
 func _spawn_reshuffle_fx(card_count: int) -> void:
@@ -3665,7 +3707,7 @@ func _draw_cards(count: int) -> void:
 	if drawn_now > 0:
 		_draw_gauge_pulse = maxf(_draw_gauge_pulse, 0.28)
 		if not GameState.reduced_motion:
-			AudioManager.play("card_draw")
+			_battle_sound("card_draw")
 		if not GameState.reduced_motion and draw_gauge != null and draw_gauge.size.x >= 8.0 and not _vfx_frames("card54_draw").is_empty():
 			var base_pos := _pile_center_in_fx(draw_gauge)
 			if base_pos.y > 120.0:
@@ -3753,7 +3795,7 @@ func _roll_turn_epiphany() -> void:
 		if not valid.is_empty():
 			var pick: int = int(valid[randi() % valid.size()])
 			hand[pick]["epiphany"] = true
-			AudioManager.play("epiphany")
+			_battle_sound("epiphany")
 			var ep_owner := String(hand[pick].get("owner", "neutral"))
 			_pulse_hero_emotion(ep_owner, "epiphany_t", 1.4)
 			if ep_owner != "neutral" and not hero_boxes.is_empty():
@@ -3801,6 +3843,13 @@ func use_ego_skill(cid: String) -> bool:
 	if selected_target < 0:
 		return false
 
+	# Q/W/E podem ser usados com uma carta na mão. Uma Suprema aceita
+	# encerra esse gesto antes de tirar a mão de cena. Soltar não paga a carta.
+	if _drag_idx >= 0 or _press_card_idx >= 0:
+		_suprema_cancelled_press = true
+		_cancel_card_gesture()
+		hovered_card_idx = -1
+		_hover_from_mouse = false
 	ego_points -= cost
 	ego_discount[cid] = 0
 	var pips := int(stance_pips.get(cid, 0))
@@ -3808,7 +3857,7 @@ func use_ego_skill(cid: String) -> bool:
 
 	var ch := TownDB.get_character(cid)
 	var ego: Dictionary = ch.get("ego_skill", {})
-	AudioManager.play("ego_ult")
+	_battle_sound("ego_ult")
 	# Suprema cinematografica 5.9: faixa legivel, cenario escurecido nos demais
 	# herois, concentracao -> carga -> liberacao sincronizada com a folha ego_*.
 	_trigger_anime_cutin(cid, String(ego.get("name", "SUPREMA")), "MANIFESTAÇÃO DO EGO • " + String(ch["short"]).to_upper(), "determined", 0.88)
@@ -3853,6 +3902,14 @@ func use_ego_skill(cid: String) -> bool:
 				var spd_s := clampf(GameState.battle_speed, 0.5, 2.5)
 				var imp_base := (1.45 if GameState.reduced_motion else 3.10) if cid == "sera" else (0.76 if GameState.reduced_motion else 1.32)
 				_suprema_impact_timer = imp_base / spd_s
+				if cid in ["kaelen","vex"] and kind in ["attack","multi_attack"] and _campaign_stage.has_signal("hero_suprema_impact"):
+					# O dano vale desde o clique. O retrato, o PV, o número e a Quebra
+					# são revelados juntos pela fase de impacto, mesmo em modo reduzido.
+					_suprema_impact_timer = 0.0
+					var prior := {}
+					prior[selected_target] = enemies[selected_target].duplicate(true)
+					_suprema_contact = {"caster":cid,"effects":[],"before":prior}
+					_contact = _suprema_contact
 
 	var ego_col: Color = Color(TownDB.get_character(cid).get("accent", UITokens.ARCANE))
 	match kind:
@@ -3866,9 +3923,9 @@ func use_ego_skill(cid: String) -> bool:
 			if int(ego.get("heal", 0)) > 0:
 				var h := GameState.heal_squad(int(ego["heal"]))
 				if h > 0:
-					_spawn_floater(_hero_anchor(cid), "+%d PV" % h, UITokens.HP_ALLY, false, "heal")
-					VFX523.spawn_heal(vfx523_fx, cid, _hero_anchor(cid), Vector2.INF, _vfx523_q())
-				AudioManager.play("heal")
+					_at_contact(_spawn_floater.bind(_hero_anchor(cid), "+%d PV" % h, UITokens.HP_ALLY, false, "heal"))
+					_at_contact(func() -> void: VFX523.spawn_heal(vfx523_fx, cid, _hero_anchor(cid), Vector2.INF, _vfx523_q()))
+				_at_contact(_battle_sound.bind("heal"))
 		"aoe_attack":
 			var dmg2 := int(ego.get("damage", 25)) + pips * 2
 			for ei in range(enemies.size()):
@@ -3906,6 +3963,8 @@ func use_ego_skill(cid: String) -> bool:
 			energy += int(ego.get("ap_gain", 1))
 
 	_suprema_defer_hits = false
+	if not _suprema_contact.is_empty():
+		_contact = {}
 	# Animacao de atuacao do heroi na Ego Skill: sequencia ultimate 5.9
 	# (focus -> charge -> release -> recover) com identidade por personagem.
 	_ultimate_kind = kind
@@ -3913,7 +3972,7 @@ func use_ego_skill(cid: String) -> bool:
 		_hero_anchor(cid) if kind == "support" else _enemy_anchor(selected_target))
 
 	# Folha da Suprema entra no quadro de liberacao da pose, apos a faixa sair:
-	# a cupula da Rinne nao cobre "Bastiao Eterno de Kurogane" (correcao 5.6).
+	# a cupula da Rinne nao cobre "Bastiao Eterno de Véspera" (correcao 5.6).
 	var ego_fx := _ego_vfx_key(cid)
 	var ego_delay := 0.0 if GameState.reduced_motion else Sequence59.contact_time(cid, "ultimate")
 	if kind == "attack" or kind == "multi_attack":
@@ -3966,6 +4025,10 @@ func play_card(idx: int) -> bool:
 	# Plano calculado antes de qualquer mutacao: a mesma funcao que desenha a
 	# previa dita os numeros da execucao (custo, dano, quebra e reacao).
 	var plan := _plan_card(c, selected_target)
+	var spark_origin := Vector2(size.x * 0.5, size.y - 119)
+	if lantern != null and idx < card_nodes.size() and is_instance_valid(card_nodes[idx]):
+		var card_view: Control = card_nodes[idx]
+		spark_origin = lantern.get_global_transform().affine_inverse() * card_view.get_global_rect().get_center()
 	var previous_count := card_fly.size()
 	_launch_card_flight(idx, c, owner, plan)
 	if card_fly.size() > previous_count and not GameState.reduced_motion:
@@ -4040,7 +4103,7 @@ func play_card(idx: int) -> bool:
 		else:
 			_spawn_card_vfx("card59_combo", _hero_anchor(owner), 200.0, false, 0.10)
 	ego_points = mini(MAX_EP, ego_points + (2 if was_epiphany else 1))
-	AudioManager.play("epiphany" if was_epiphany else "card_play")
+	_battle_sound("epiphany" if was_epiphany else "card_play")
 	if owner != "neutral" and not _vertical_cue:
 		_spawn_skill_burst(owner, cost)
 
@@ -4178,6 +4241,9 @@ func play_card(idx: int) -> bool:
 		discard_pile.append(played)
 	# Reconstrucao concluida: os Ecos que sobraram perdem a funcao.
 	_purge_clear_echoes()
+	if lantern != null:
+		# Um registro por carta efetivada, após os cortes intermediários da Vex.
+		_at_contact(lantern.ignite.bind(spark_origin))
 	_contact = {}
 
 	if _all_enemies_dead():
@@ -4223,7 +4289,7 @@ func _on_defeat() -> void:
 		_set_hero_act(hb, "action", "defeat", Sequence59.duration(dcid, "defeat"))
 	_clear_transient_card_fx(false)
 	defeat_delay = 1.15
-	AudioManager.play("stress")
+	_battle_sound("stress")
 	for cid in GameState.selected_squad:
 		var anchor := _hero_anchor(String(cid))
 		for _k in range(14):
@@ -4249,7 +4315,7 @@ func _damage_tenacity(ei: int, amount: int) -> void:
 	if int(e["tenacity"]) == 0:
 		e["broken"] = true
 		e["action_cd"] = int(e["action_cd"]) + 2
-		_at_contact(_present_break.bind(ei,last_card_owner))
+		_at_contact(_present_break.bind(ei,_contact.get("caster",last_card_owner)))
 		_deal_enemy_damage(ei, BREAK_DAMAGE, true)
 
 
@@ -4278,7 +4344,7 @@ func _advance_mental_reconstruction() -> void:
 				GameState.heal_squad(12)
 				ego_points = mini(MAX_EP, ego_points + 2)
 				ego_discount[k] = 2
-				AudioManager.play("ego_ult")
+				_battle_sound("ego_ult")
 				_pulse_hero_emotion(k, "recovery_t", 1.8)
 				_trigger_hero_recovery_motion(k)
 				_trigger_anime_cutin(k, "RECONSTRUÇÃO MENTAL!", "+12 PV   •   +2 EP   •   Próxima Suprema custa 2 EP a menos", "happy")
@@ -4371,6 +4437,8 @@ func _visible_enemy(index: int) -> Dictionary:
 	for flight in card_fly:
 		if flight.has("before") and flight["before"].has(index):
 			return flight["before"][index]
+	if not _suprema_contact.is_empty() and _suprema_contact.before.has(index):
+		return _suprema_contact.before[index]
 	return enemies[index]
 
 
@@ -4382,7 +4450,9 @@ func _trigger_hitstop(dur_sec: float) -> void:
 
 
 func _present_break(ei: int, owner: String) -> void:
-	AudioManager.play("weak_break")
+	if companions != null and not _speech_covered() and not _is_suprema_blocking_input():
+		companions.react(owner,2)
+	_battle_sound("weak_break")
 	_trigger_hitstop(0.055)
 	_shake_screen(7.0)
 	_queue_or_trigger_stage_enemy_hit(ei, BREAK_DAMAGE, true, true, false, owner)
@@ -4391,7 +4461,7 @@ func _present_break(ei: int, owner: String) -> void:
 
 
 func _present_shield(owner: String, sh: int, cue: Dictionary = {}) -> void:
-	AudioManager.play("shield")
+	_battle_sound("shield")
 	# Nessas três jogadas o palco já desenha a defesa na arma articulada.
 	if not cue.has("rinne_card") or not is_instance_valid(_campaign_stage):
 		VFX523.spawn_shield(vfx523_fx, owner, _hero_anchor(owner), _vfx523_q())
@@ -4421,12 +4491,13 @@ func _deal_enemy_damage(ei: int, amount: int, is_weak: bool = false, fx_col: Col
 	if e["hp"] == 0:
 		GameState.run_kills += 1
 		ego_points = mini(MAX_EP, ego_points + 2)
-		_at_contact(_spawn_enemy_death_fx.bind(ei))
+		_at_contact(_spawn_enemy_death_fx.bind(ei,_contact.get("caster",last_card_owner)))
 
 	# Manter a autoria do impacto mesmo se outra carta for jogada em seguida.
 	var spell: bool = bool(_contact.get("sera_cast",false)) or _contact.get("cue",{}).get("action","")=="cast"
 	# A fila completa a mesma referência quando a animação começa.
-	_at_contact(_present_damage.bind(ei,amount,is_weak,fx_col,last_card_owner,spell,int(e.hp)<=0,_contact.get("cue",{})))
+	var visual_owner := String(_contact.get("caster",last_card_owner))
+	_at_contact(_present_damage.bind(ei,amount,is_weak,fx_col,visual_owner,spell,int(e.hp)<=0,_contact.get("cue",{})))
 
 
 func _present_damage(ei: int, amount: int, is_weak: bool, fx_col: Color,
@@ -4437,7 +4508,7 @@ func _present_damage(ei: int, amount: int, is_weak: bool, fx_col: Color,
 	combo_dmg_timer = 2.6
 	combo_dmg_pop = 1.0
 
-	AudioManager.play("slash")
+	_battle_sound("slash")
 	_animate_enemy_hit(ei)
 	_queue_or_trigger_stage_enemy_hit(ei, amount, is_weak or amount >= 18, false, d_lethal, source_owner)
 	if not (source_owner == "vex" and cue.get("vex_impact",false) and is_instance_valid(_campaign_stage)):
@@ -4657,6 +4728,8 @@ func _present_received(hit: Dictionary, target: String, skipped: bool) -> void:
 	var impact := _hero_anchor(cid)+Vector2(0,-68)
 	var taken := int(hit.loss)
 	var absorbed := int(hit.absorbed)
+	if companions != null and (taken > 0 or absorbed > 0) and not _speech_covered() and not _is_suprema_blocking_input():
+		companions.react(cid,1 if taken > 0 else 0)
 	if absorbed>0 or taken==0:
 		_trigger_squad_block_reaction()
 		VFX523.spawn_shield_hit(vfx523_fx,impact+Vector2(26,64),_vfx523_q())
@@ -4664,7 +4737,7 @@ func _present_received(hit: Dictionary, target: String, skipped: bool) -> void:
 		_caption("guard"+cid,_hero_anchor(cid)+Vector2(0,72),label,Color("a8eeff"),18)
 	if taken>0:
 		_trigger_squad_hp_hit()
-		AudioManager.play("stress")
+		_battle_sound("stress")
 		if taken >= 9:
 			_shake_screen(6.0)
 		_caption("loss"+cid,_hero_anchor(cid)+Vector2(42,25),"",Color("ff998a"),25,-taken)
@@ -4692,7 +4765,9 @@ func _on_victory() -> void:
 	_unshown_hits.clear()
 	_clear_transient_card_fx(false)
 	# A carta fatal também completa o gesto antes da comemoração.
-	if not card_fly.is_empty() and card_fly.back().has("effects"):
+	if not _suprema_contact.is_empty():
+		_suprema_contact.effects.append(_show_victory)
+	elif not card_fly.is_empty() and card_fly.back().has("effects"):
 		card_fly.back()["effects"].append(_show_victory)
 	else:
 		_show_victory()
@@ -4710,17 +4785,25 @@ func _on_victory() -> void:
 	hud_dirty.emit()
 	# Respiro antes do painel: deixa o VFX de morte terminar de tocar.
 	victory_is_boss = is_boss
-	victory_delay = 1.05 # Fase 5.9: tempo da pose de vitoria antes do painel
+	victory_delay = maxf(victory_delay,1.05)
+
+
+func _hold_bell_release() -> void:
+	if room_type=="boss" and GameState.current_act==1 and not GameState.reduced_motion:
+		victory_delay = maxf(victory_delay,1.67)
 
 
 func _show_victory() -> void:
+	if lantern != null:
+		lantern.complete()
 	_victory_mood_active = true
-	AudioManager.play("victory")
+	_battle_sound("victory")
 	if _campaign_stage != null and _campaign_stage.has_method("play_victory"):
 		if _is_suprema_blocking_input():
 			_pending_stage_victory = true
 		else:
 			_campaign_stage.call("play_victory")
+			_hold_bell_release()
 	for hb in hero_boxes:
 		var vcid := String(hb["cid"])
 		_set_hero_act(hb, "action", "victory", Sequence59.duration(vcid, "victory"))
@@ -6483,6 +6566,12 @@ func _inspect_card_text(c: Dictionary) -> String:
 	return out
 
 
+func _speech_covered() -> bool:
+	return GameState.ui_lock or cutin_life > 0.0 or banner_life > 0.0 or _drag_active or _inspection_open() \
+			or skill_cast_life > 0.0 or combo_dmg_timer > 0.0 \
+			or (modal_shade != null and modal_shade.visible) or (pile_overlay != null and pile_overlay.visible)
+
+
 func _inspection_open() -> bool:
 	return _inspect_view != null and _inspect_view.visible
 
@@ -6570,9 +6659,8 @@ func _drag_drop_zone(idx: int, global_pos: Vector2) -> int:
 	return int(CardInteractionController.classify_drop(hand[idx], global_pos, er, hr, area_zone, squad_zone)["zone"])
 
 
-func _cancel_gesture_for_inspection() -> void:
-	# Neutraliza o gesto que abriu a inspecao: sem arraste residual, sem
-	# alvo temporario e sem a liberacao disparar a carta.
+func _cancel_card_gesture() -> void:
+	# Interrompe a prévia ou o arraste que abriu uma inspeção ou uma Suprema.
 	_drag_idx = -1
 	_drag_active = false
 	_drag_target_enemy = -1
@@ -6603,7 +6691,7 @@ func _type_pt(t: String) -> String:
 func _open_inspection(idx: int) -> void:
 	if _inspect_view == null or idx < 0 or idx >= hand.size() or battle_over or _inspection_open():
 		return
-	_cancel_gesture_for_inspection()
+	_cancel_card_gesture()
 	var c: Dictionary = hand[idx]
 	var cid := String(c.get("id", ""))
 	var prof := CardMotionProfiles.profile_for(cid, String(c.get("owner", "neutral")), String(c.get("type", "")))
@@ -6643,7 +6731,7 @@ func _open_inspection(idx: int) -> void:
 		"summary": _card_summary(c),
 		"reduced": GameState.reduced_motion, "card_id": cid,
 	})
-	AudioManager.play("ui_click")
+	_battle_sound("ui_click")
 
 
 func _drag_enemy_at(global_pos: Vector2) -> int:
@@ -6662,7 +6750,7 @@ func _finish_drag(global_pos: Vector2) -> void:
 	_drag_consumed_click = true
 	_press_card_idx = -1
 	_drag_target_enemy = -1
-	if idx < 0 or idx >= hand.size() or _ui_locked():
+	if idx < 0 or idx >= hand.size() or _ui_locked() or _is_suprema_blocking_input():
 		_card_ctrl.finish_drag(false)
 		_drag_zone = CardInteractionController.ZONE_CANCEL
 		return
@@ -6676,11 +6764,11 @@ func _finish_drag(global_pos: Vector2) -> void:
 			selected_target = enemy_at
 		selected_card_idx = idx
 		_card_ctrl.finish_drag(true)
-		AudioManager.play("ui_click")
+		_battle_sound("ui_click")
 		play_card(idx)
 	else:
 		_card_ctrl.finish_drag(false)
-		AudioManager.play("ui_click")
+		_battle_sound("ui_click")
 		hovered_card_idx = idx
 	_drag_zone = CardInteractionController.ZONE_CANCEL
 
@@ -6703,6 +6791,13 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		if _suprema_cancelled_press and mb.button_index == MOUSE_BUTTON_LEFT:
+			# Mesmo que a animação já tenha terminado, o botão ainda pode receber
+			# o clique de soltura. Um novo toque começa limpo após perda de foco.
+			_suprema_cancelled_press = false
+			if not mb.pressed:
+				_cancel_card_gesture()
+				return
 		if _inspection_open() and mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
 			# Liberacao do gesto que abriu a inspecao: neutralizada, nunca joga.
 			_drag_idx = -1
@@ -6842,7 +6937,7 @@ func _trigger_anime_cutin(cid: String, title_txt: String, sub_txt: String, mood 
 		cutin_accent2 = ch2.get("accent", UITokens.HP_ENEMY)
 		cutin_owner_short2 = String(ch2.get("short", "")).to_upper()
 	cutin_life = cutin_max_life
-	AudioManager.play("cutin", 0.02)
+	_battle_sound("cutin", 0.02)
 	if OS.get_cmdline_args().has("--debug-cutin"):
 		var st := ThemeUI.load_tex_safe("res://assets/ui/ego_seal.webp")
 		print("SEAL exists=", ResourceLoader.exists("res://assets/ui/ego_seal.webp"),
@@ -6911,6 +7006,14 @@ func _caption(key: String, anchor: Vector2, label: String, tint: Color, px: int,
 				value += int(old.value)
 			floaters.remove_at(i)
 			break
+	if is_instance_valid(_caption_canvas) and _caption_canvas.z_index==SUPREMA_VALUE_LAYER \
+			and (key.begins_with("damage") or key.begins_with("break")):
+		# O salto da Vex pode colocar os dois textos no limite superior. Reservar
+		# as duas linhas em conjunto e manter o centro do corte livre.
+		var upper := key.begins_with("break")
+		var center := anchor.y + (71.0 if upper else 9.0)
+		var baseline := clampf(center-24.0,183.0,size.y*0.52)
+		anchor = Vector2(anchor.x-148.0,baseline-(58.0 if upper else 0.0))
 	floaters.append({"caption":key,"value":value,"x":clampf(anchor.x,85.0,size.x-85.0),
 		"y":clampf(anchor.y,117.0,size.y*0.52),"vx":0.0,"vy":-42.0 if not GameState.reduced_motion else 0.0,
 		"text":label+str(value) if amount!=0 else label,"color":tint,"px":px,
@@ -7035,8 +7138,8 @@ func _ego_vfx_key(cid: String) -> String:
 
 # Fechamento do inimigo: a familia muda com o ato. Se a folha ainda nao existe,
 # _spawn_card_vfx cai no corte de aco e a morte nao fica muda.
-func _spawn_enemy_death_fx(ei: int) -> void:
-	_queue_or_trigger_stage_enemy_hit(ei, 0, true, false, true, last_card_owner)
+func _spawn_enemy_death_fx(ei: int, actor: String = "") -> void:
+	_queue_or_trigger_stage_enemy_hit(ei, 0, true, false, true, last_card_owner if actor.is_empty() else actor)
 	# Chefe nao cai como capanga: coluna de luz e anel de choque, mais lentos.
 	if ei >= 0 and ei < enemies.size() and String(enemies[ei].get("tier", "")) == "boss":
 		_spawn_card_vfx("boss_death", _enemy_anchor(ei) + Vector2(0, -70), 470.0)
@@ -7074,6 +7177,15 @@ func _spawn_card_vfx(key: String, pos: Vector2, size_px: float = 0.0, play_sfx: 
 	})
 
 
+# O palco da nave já tem sons no instante do contato. Os outros combates e
+# palcos alternativos mantêm os eventos do gerenciador geral.
+func _battle_sound(event: String, pitch_jitter: float = 0.06) -> void:
+	if room_type=="boss" and GameState.current_act==1 and is_instance_valid(_campaign_stage) \
+			and _campaign_stage.has_method("herald_sound") and _campaign_stage.call("herald_sound",event):
+		return
+	AudioManager.play(event,pitch_jitter)
+
+
 # Som da familia, com trava curta: AOE chama a mesma folha varias vezes seguidas.
 func _play_vfx_sfx(key: String) -> void:
 	var sfx := String(VFX_SFX.get(key, ""))
@@ -7083,7 +7195,7 @@ func _play_vfx_sfx(key: String) -> void:
 	if now - int(vfx_sfx_at.get(key, -9999)) < 120:
 		return
 	vfx_sfx_at[key] = now
-	AudioManager.play(sfx)
+	_battle_sound(sfx)
 
 
 # Compatibilidade: o corte de aco agora e uma familia de VFX como as outras.
@@ -7951,7 +8063,7 @@ func _trigger_hero_action(cid: String, kind: String, target_pos: Vector2) -> voi
 
 
 func _trigger_squad_block_reaction() -> void:
-	AudioManager.play("shield")
+	_battle_sound("shield")
 	for hb in hero_boxes:
 		hb["block_t"] = 0.34
 		_set_hero_act(hb, "reaction", "block", Sequence59.duration(String(hb["cid"]), "defense"))
@@ -8479,7 +8591,7 @@ func _open_epiphany_choice(card_ref: Dictionary) -> void:
 			if _epiphany_claimed or not epiphany_modal.visible:
 				return
 			_epiphany_claimed = true
-			AudioManager.play("chime")
+			_battle_sound("chime")
 			if k == "power":
 				if int(card_ref.get("damage", 0)) > 0:
 					card_ref["damage"] = int(card_ref["damage"]) + 5
@@ -8670,7 +8782,7 @@ Presente para a cidade: %s" % TownDB.get_gift(gid)["name"]
 			if _reward_claimed or not reward_modal.visible:
 				return
 			_reward_claimed = true
-			AudioManager.play("card_play")
+			_battle_sound("card_play")
 			GameState.run_deck.append(picked)
 			reward_modal.visible = false
 			_sync_modal_shade()

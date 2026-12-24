@@ -1084,7 +1084,7 @@ func _check_full_cast_expressions_and_living() -> void:
 	var dlg_btns := town_dlg.find_children("*", "Button", true, false)
 	var picked_dlg := false
 	for b in dlg_btns:
-		if b.text.contains("faísca que ainda nos torna humanos"):
+		if b.get_meta("dialogue_choice", -1) == 0 and b.text.ends_with(town_dlg.active_dialogue.choices[0].label):
 			b.pressed.emit()
 			picked_dlg = true
 			break

@@ -1,6 +1,8 @@
 extends Node
 
 const MIX_RATE := 22050
+# Sons locais de uma cena entram na mesma drenagem do mixer ao fechar o jogo.
+const SCENE_PLAYERS := &"scene_audio_players"
 
 var muted: bool = false
 var master_volume: float = 0.8
@@ -59,6 +61,13 @@ func _any_playback_active() -> bool:
 func stop_and_release(clear_streams: bool = false) -> void:
 	_shutting_down = true
 	var had_active := _any_playback_active()
+	if is_inside_tree():
+		for node in get_tree().get_nodes_in_group(SCENE_PLAYERS):
+			var local := node as AudioStreamPlayer
+			if local != null:
+				had_active = had_active or local.playing or local.has_stream_playback()
+				local.stop()
+				local.stream = null
 	if amb_player != null and is_instance_valid(amb_player):
 		amb_player.stop()
 		amb_player.stream = null

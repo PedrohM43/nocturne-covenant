@@ -7,6 +7,9 @@ signal phase_changed(phase: String)
 signal impact_reached()
 signal finished()
 
+# Quando há um palco com sons próprios ele pode tratar cada entrada da Suprema.
+var stage_sound := Callable()
+
 const VIEW_SIZE := Vector2(1920.0, 1080.0)
 const FONT_TITLE := preload("res://assets/fonts/cinzel.ttf")
 const FONT_SERIF := preload("res://assets/fonts/ebgaramond.ttf")
@@ -63,7 +66,7 @@ const HERO_PROFILES := {
 	},
 	"rinne": {
 		"subtitle": "✦   SUPREMA  ·  RINNE TACHIBANA   ✦",
-		"default_skill": "Bastião Eterno de Kurogane",
+		"default_skill": "Bastião Eterno de Véspera",
 		"accent": Color(0.46, 0.92, 1.0, 1.0),
 		"secondary": Color(1.0, 0.86, 0.44, 1.0),
 		"veil": Color(0.06, 0.14, 0.22, 1.0),
@@ -1086,6 +1089,8 @@ func _set_letterbox(h: float) -> void:
 
 
 func _play_sfx(sfx_name: String, jitter: float = 0.05) -> void:
+	if stage_sound.is_valid() and stage_sound.call(sfx_name):
+		return
 	if not is_inside_tree():
 		return
 	var tree := get_tree()

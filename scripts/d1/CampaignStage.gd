@@ -4,6 +4,9 @@ extends Node2D
 ## qualquer combinação/ordem de 3 heróis (Kaelen, Rinne, Sera, Vex), todos os 15 inimigos (1 ou 2 slots),
 ## CombatCamera cinematográfica e todas as 4 Supremas (RequiemCinematic + HeroSupremaCutin).
 
+# A faixa de Kaelen, Rinne e Vex informa o contato também ao HUD da luta.
+signal hero_suprema_impact
+
 const ImpactArt := preload("res://scripts/d1/ImpactArt.gd")
 var _strokes := ImpactArt.new()
 var _cast_tracks: Dictionary = {}
@@ -25,6 +28,7 @@ const CombatCamera := preload("res://scripts/d1/CombatCamera.gd")
 const RequiemCinematic := preload("res://scripts/d1/RequiemCinematic.gd")
 const HeroSupremaCutin := preload("res://scripts/d1/HeroSupremaCutin.gd")
 const CampaignEnemyRig := preload("res://scripts/d1/CampaignEnemyRig.gd")
+const HeraldArena := preload("res://scripts/d1/HeraldArena.gd")
 
 const REFL_SHADER := preload("res://assets/d1/stage/reflection.gdshader")
 const TEX_CORONA := preload("res://assets/sera594b/sigil_eclipse_corona.png")
@@ -88,6 +92,7 @@ var _stage_offset: Vector2 = Vector2.ZERO
 var _initialized: bool = false
 var _act: int = 1
 var _room_type: String = "combat"
+var _herald: HeraldArena
 var _squad_ids: Array[String] = []
 var _clock: float = 0.0
 var _hit_stop_remaining: float = 0.0
@@ -229,6 +234,7 @@ func _ensure_initialized() -> void:
 
 	_hero_suprema = HeroSupremaCutin.new()
 	_hero_suprema.name = "HeroSupremaCutin"
+	_hero_suprema.stage_sound = herald_sound
 	_hero_suprema.z_index = 45
 	add_child(_hero_suprema)
 	_hero_suprema.phase_changed.connect(_on_hero_suprema_phase)
@@ -542,6 +548,13 @@ func setup_encounter(act_num: int, room_type: String, squad_ids: Array, enemy_de
 
 	_room_type = room_type.strip_edges().to_lower()
 	_apply_act_palette(act_num)
+	var in_vault := _room_type=="boss" and _act==1
+	for backdrop in [_sky,_clouds,_lights,_floor_sp,_ruins]:
+		backdrop.visible = not in_vault
+	if in_vault:
+		_fog.modulate = Color(0.56,0.84,0.98,0.18)
+		_herald = HeraldArena.new()
+		_backdrop_layer.add_child(_herald)
 	_camera.reset()
 	_set_strike_frame(Transform2D.IDENTITY)
 	_hit_stop_remaining = 0.0
@@ -831,6 +844,8 @@ func sample_card(cue: Dictionary, dt: float) -> void:
 	var sweep_time := 0.105 if cue.get("rinne_card","") == RinneMotion.COUNTER else 0.155
 	if not cue.swept and float(cue.elapsed) >= total-sweep_time and not _is_reduced_motion():
 		cue.swept = true
+		if is_instance_valid(_herald) and not cue.targets.is_empty():
+			_herald.sound.sweep(cid)
 		var origin := _card_origin(cue)
 		var tone := _owner_tint(cid,false)
 		if cid == "rinne":
@@ -877,6 +892,10 @@ func trigger_enemy_hit(enemy_idx: int, damage: int, heavy: bool, broke: bool, le
 		return
 	var src := source_owner.strip_edges().to_lower()
 	var tint := _owner_tint(src, broke)
+	if is_instance_valid(_herald) and enemy_idx==0:
+		_herald.hit(heavy or broke or lethal)
+		if damage>0:
+			_herald.sound.impact(src,heavy or broke or lethal)
 	var act_key := "death" if lethal else ("hit_heavy" if (heavy or broke) else "hit")
 	erig.act(act_key, {"tint": tint, "source": src, "damage": damage, "broke": broke})
 
@@ -1149,7 +1168,18 @@ func stop_suprema() -> void:
 		_camera.reset_framing(4.0)
 
 
+func herald_sound(event: String) -> bool:
+	return is_instance_valid(_herald) and _herald.sound.cue(event)
+
+
+func sync_herald(hp: int, capacity: int) -> void:
+	if is_instance_valid(_herald):
+		_herald.health(hp,capacity)
+
+
 func play_victory() -> void:
+	if is_instance_valid(_herald):
+		_herald.victory()
 	_clear_replies()
 	_ensure_initialized()
 	for cid in _hero_order:
@@ -1263,6 +1293,10 @@ func get_debug_state() -> Dictionary:
 # ==============================================================================
 
 func _clear_encounter() -> void:
+	if is_instance_valid(_herald):
+		_herald.hide()
+		_herald.queue_free()
+		_herald = null
 	_clear_replies()
 	_cast_tracks.clear()
 	_strokes.clear()
@@ -1718,6 +1752,8 @@ func _update_stage(delta: float) -> void:
 
 	_clock += actor_delta
 	_strokes.advance(actor_delta,reduced)
+	if is_instance_valid(_herald):
+		_herald.advance(actor_delta,reduced)
 	_advance_replies(actor_delta,reduced)
 
 	# Parallax cathedral drift + Act 2 Eclipse animation
@@ -2387,6 +2423,8 @@ func _on_hero_suprema_phase(phase: String) -> void:
 			if _heroes.has(_suprema_hero) and _suprema_hero != "sera":
 				_hero_act(_suprema_hero, "focus")
 		"strike":
+			if is_instance_valid(_herald) and _suprema_hero!="rinne":
+				_herald.sound.sweep(_suprema_hero)
 			if _suprema_hero == "kaelen":
 				_hero_act("kaelen", "execute", {"targets": [_first_alive_enemy_anchor()]})
 				_camera.focus(_first_alive_enemy_anchor().lerp(_hero_caster_stage_anchor("kaelen"), 0.35), 1.10, 7.0)
@@ -2399,6 +2437,7 @@ func _on_hero_suprema_phase(phase: String) -> void:
 
 
 func _on_hero_suprema_impact() -> void:
+	hero_suprema_impact.emit()
 	var col := _owner_tint(_suprema_hero, false)
 	var focus_pt := Vector2(545.0, 520.0) if _suprema_hero == "rinne" else _first_alive_enemy_anchor()
 	_camera.feedback(3 if _suprema_hero != "rinne" else 2, focus_pt, col)

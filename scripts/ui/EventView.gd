@@ -25,7 +25,7 @@ const EVENTS := [
 		]
 	},
 	{
-		"title": "Espelho de Kurogane",
+		"title": "Espelho de Véspera",
 		"art": "res://assets/events/espelho_kurogane.webp",
 		"text": "Um espelho d'água reflete a Cidade-Farol não como ela é hoje, mas em ruínas — e seus companheiros encaram reflexos distorcidos de si mesmos.",
 		"choices": [
@@ -46,6 +46,7 @@ const EVENTS := [
 	},
 	{
 		"title": "Cisterna dos Ecos",
+		"story_id": "cistern",
 		"art": "res://assets/events/cisterna_ecos.webp",
 		"text": "Uma cisterna alagada repete as últimas memórias de quem caiu ali. Os ecos reconhecem você — e não querem ficar sozinhos.",
 		"choices": [
@@ -67,7 +68,7 @@ const EVENTS := [
 	{
 		"title": "A Ponte de Ossos",
 		"art": "res://assets/events/ponte_ossos.webp",
-		"text": "Uma ponte de costelas cruza o vazio sob Kurogane. Cada passo range como uma promessa antiga, e a lanterna apagada no meio balança sozinha.",
+		"text": "Uma ponte de costelas cruza o vazio sob Véspera. Cada passo range como uma promessa antiga, e a lanterna apagada no meio balança sozinha.",
 		"choices": [
 			{"label": "Cruzar devagar, testando cada vértebra (+6 PV Máx. permanente nesta incursão)", "kind": "max_hp"},
 			{"label": "Arrancar ossos para vender (+55 Estilhaços, +10 Estresse)", "kind": "shards_stress"},
@@ -131,7 +132,7 @@ const EVENTS := [
 		"title": "O Farol Afogado",
 		"art": "res://assets/events/farol_afogado.webp",
 		"act": 2,
-		"text": "No fundo da enseada, um farol arde debaixo d'água. O facho atravessa a escuridão sem se apagar — e cada volta ilumina uma Kurogane que ainda não afundou.",
+		"text": "No fundo da enseada, um farol arde debaixo d'água. A cada volta, o facho ilumina uma Véspera que ainda não afundou.",
 		"choices": [
 			{"label": "Alimentar o facho com uma lembrança (+30 Esperança para Véspera, +10 Estresse)", "kind": "hope_stress"},
 			{"label": "Mergulhar na luz morna (-20 Estresse, +15 PV)", "kind": "calm_heal"},
@@ -165,7 +166,28 @@ func _ready() -> void:
 		var pick := int(pool_ev[randi() % pool_ev.size()])
 		GameState.run_event_seen.append(int(pick))
 		ev_data = EVENTS[pick]
+	ev_data = _story_context(ev_data)
 	_build_ui()
+
+
+func _story_context(event: Dictionary) -> Dictionary:
+	# O sorteio, o identificador da sala e as opções continuam os do evento.
+	# A galeria pode surgir antes da própria descoberta da rua subterrânea.
+	if event.get("story_id", "") != "cistern" or GameState.current_act != 1 or GameState.lantern_stage.is_empty():
+		return event
+	var copy := event.duplicate()
+	if GameState.lantern_stage == "lit":
+		copy.title = "A galeria das vozes"
+		copy.text = "A alça de cobre bate duas vezes. Na água rasa, os ecos repetem as batidas até o fundo da galeria. A grade está fechada."
+	else:
+		copy.title = "O canal da Cisterna"
+		copy.text = "Do outro lado da grade, o sal desenha quatro vidros. As oferendas seguem pela água rasa, em direção à rua que você marcou no mapa."
+		if GameState.cistern_stage == "done":
+			copy.text = "A água já desceu um palmo. Uma xícara azul e branca passa entre as oferendas, de boca pra cima. Está vazia."
+		elif GameState.council_stage == "done":
+			var echo := "Uma cadeira raspa na pedra. A voz de Nina pede mais um lugar." if GameState.watch_plan == "escort" else "Uma luz acende debaixo da água. A janela em frente responde."
+			copy.text = echo + " Do outro lado da grade, as oferendas seguem pela rua submersa."
+	return copy
 
 
 # Eventos marcados com "act" so aparecem naquele ato; os sem "act" valem nos dois.

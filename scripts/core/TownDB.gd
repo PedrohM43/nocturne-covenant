@@ -1,5 +1,7 @@
 extends Node
 
+const CompanionLines := preload("res://scripts/core/CompanionLines.gd")
+
 const CHARACTERS := {
 	"kaelen": {
 		"id": "kaelen",
@@ -9,7 +11,7 @@ const CHARACTERS := {
 		"role": "Dano Físico e Execução",
 		"accent": Color(0.86, 0.28, 0.34),
 		"portrait": "res://assets/portraits/kaelen.webp",
-		"bio": "Antigo executor da Vigília da Ordem. Sobreviveu à primeira Maré Zero carregando a lâmina que selou seu próprio esquadrão.",
+		"bio": "Kaelen abre caminho na linha de frente. Ao fim da ronda, conserta os uniformes da Guarda ponto por ponto.",
 		"secret": "Ele ainda escuta os nomes dos condenados sempre que a chama do farol oscila.",
 		"likes": ["cafe_preto", "pedra_amolar"],
 		"hates": ["lirio_cinzento"],
@@ -37,7 +39,7 @@ const CHARACTERS := {
 		"role": "Magia Sombria e Compra",
 		"accent": Color(0.68, 0.42, 0.94),
 		"portrait": "res://assets/portraits/sera.webp",
-		"bio": "Erudita banida dos arquivos sagrados por decifrar os cantos da Espiral. Usa o próprio colapso mental como combustível arcano.",
+		"bio": "Expulsa dos arquivos da Ordem, Sera coleciona as pequenas coisas que os registros oficiais deixam de fora.",
 		"secret": "Metade da sua memória foi trocada por um pacto com o Véu para impedir o apagamento da cidade.",
 		"likes": ["grimorio_lacrado", "vinho_carmim"],
 		"hates": ["selos_ordem"],
@@ -66,13 +68,13 @@ const CHARACTERS := {
 		"role": "Escudo e Controle de Estresse",
 		"accent": Color(0.28, 0.78, 0.88),
 		"portrait": "res://assets/portraits/rinne.webp",
-		"bio": "Guardiã dos muros de Véspera. Mantém o grupo inteiro lúcido enquanto o pesadelo tenta despedaçar suas mentes.",
+		"bio": "Guardiã das muralhas de Véspera. Conhece cada saída do cais e conta os moradores antes de fechar o portão.",
 		"secret": "A fita escarlate em seu cabelo pertenceu à sua irmã desaparecida na Terceira Fenda.",
 		"likes": ["cha_ervas", "fita_escarlate"],
 		"hates": ["dado_viciado"],
 		"stance_icon": "❖",
 		"ego_skill": {
-			"name": "Bastião Eterno de Kurogane",
+			"name": "Bastião Eterno de Véspera",
 			"cost_ep": 4,
 			"kind": "support",
 			"shield": 28,
@@ -82,7 +84,7 @@ const CHARACTERS := {
 		},
 		"potentials": [
 			{"name": "Aço Temperado", "cost": 20, "desc": "+3 de Escudo permanente em todas as habilidades de Rinne."},
-			{"name": "Âncora Radiante", "cost": 35, "desc": "Reduz em 1 EP o custo da Suprema 'Bastião Eterno de Kurogane'."},
+			{"name": "Âncora Radiante", "cost": 35, "desc": "Reduz em 1 EP o custo da Suprema 'Bastião Eterno de Véspera'."},
 			{"name": "Juramento da Vigília", "cost": 50, "desc": "Inicia todo combate com +2 EP (Pontos de Ego) carregados."}
 		]
 	},
@@ -94,7 +96,7 @@ const CHARACTERS := {
 		"role": "Combos Custo 0 e Corrosão",
 		"accent": Color(0.88, 0.34, 0.72),
 		"portrait": "res://assets/portraits/vex.webp",
-		"bio": "Batedora e ladra de relíquias que sorri diante do abismo. Trata cada incursão como uma aposta com a própria sanidade.",
+		"bio": "Vex aprendeu a ler os becos antes dos mapas. No Museu, inventa histórias para os objetos que perderam o dono.",
 		"secret": "Ela ri alto na frente do horror porque percebeu que o silêncio da Espiral devora quem hesita.",
 		"likes": ["dado_viciado", "doce_amargo"],
 		"hates": ["diario_vigilia"],
@@ -496,7 +498,7 @@ func get_gift(gift_id: String) -> Dictionary:
 
 func get_affection_rank(val: int) -> String:
 	if val >= 80:
-		return "Pacto Íntimo (Romance)"
+		return "Confiança plena"
 	if val >= 50:
 		return "Confidente"
 	if val >= 20:
@@ -525,132 +527,7 @@ func get_pair_bond_label(val: int) -> String:
 
 
 func get_dialogue_for(char_id: String, affection: int, rivalry: int, cycle: int) -> Dictionary:
-	var hostile := rivalry >= 50 and rivalry > affection
-	match char_id:
-		"kaelen":
-			if hostile:
-				return {
-					"mood": "angry",
-					"prompt": "Kaelen limpa a lâmina sem erguer os olhos quando você se aproxima.\n\n\"Mais ordens do Vigia? Diga logo para onde devo apontar a espada antes que a chama apague.\"",
-					"choices": [
-						{"label": "\"Não vim dar ordens. Só queria saber se você aguenta mais uma descida.\"", "aff": 8, "riv": -6, "mood": "surprised", "reply": "Ele pausa por um segundo. \"Eu aguento. Só não espere gratidão.\""},
-						{"label": "\"Preciso da sua fúria intacta lá embaixo, Kaelen.\"", "aff": 2, "riv": 10, "mood": "determined", "reply": "\"Então estamos entendidos. Eu corto, você ancora. Nada além disso.\""},
-						{"label": "\"Se quebrar na Espiral, eu mesmo corto sua âncora.\"", "aff": -4, "riv": 14, "mood": "angry", "reply": "Um sorriso seco corta seu rosto. \"Honesto. Quase admiro isso.\""}
-					]
-				}
-			if affection >= 50:
-				return {
-					"mood": "happy",
-					"prompt": "Kaelen está encostado perto do farol, observando as cinzas caírem no mar negro.\n\n\"Quando você ancora minha mente lá dentro... o barulho dos mortos diminui. É estranho confiar em alguém de novo.\"",
-					"choices": [
-						{"label": "\"Enquanto eu segurar a âncora, você nunca vai enfrentar o escuro sozinho.\"", "aff": 14, "riv": 0, "mood": "happy", "reply": "Ele toca seu ombro brevemente, o olhar suavizado pela primeira vez. \"Se o farol cair, que seja conosco lado a lado.\""},
-						{"label": "\"Seu passado não define o que estamos salvando agora.\"", "aff": 10, "riv": 0, "mood": "determined", "reply": "\"Talvez você tenha razão, Vigia. Vamos garantir que amanhã exista.\""},
-						{"label": "\"Não confie demais em mim. A Espiral cobra tudo no fim.\"", "aff": 0, "riv": 10, "mood": "sad", "reply": "Kaelen fecha a expressão novamente. \"Entendido. Voltarei a manter distância.\""}
-					]
-				}
-			return {
-				"mood": "neutral",
-				"prompt": "Kaelen observa o portão da Espiral em silêncio, a capa manchada de fuligem.\n\n\"A Maré Zero não perdoa hesitação. Como anda o pulso da cidade hoje, Vigia?\"",
-				"choices": [
-					{"label": "\"Firme. E quero você descansado antes da próxima incursão.\"", "aff": 10, "riv": 0, "mood": "happy", "reply": "\"Agradeço a preocupação, embora descanso raramente venha sem pesadelos.\""},
-					{"label": "\"As pessoas têm medo, mas confiam na sua lâmina.\"", "aff": 7, "riv": 2, "mood": "determined", "reply": "\"Confiança é pesada demais. Prefiro que temam o abismo.\""},
-					{"label": "\"Pouco importa como estão. Só me interessa sua eficiência em combate.\"", "aff": -2, "riv": 12, "mood": "angry", "reply": "Ele aperta o punho da espada. \"Frio como um bom carrasco. Ótimo.\""}
-				]
-			}
-
-		"sera":
-			if hostile:
-				return {
-					"mood": "angry",
-					"prompt": "Sera gira um fragmento sombrio entre os dedos, seus olhos carmesins brilhando no escuro.\n\n\"Ah, o Vigia que teme o próprio poder. Veio vigiar meus livros de novo?\"",
-					"choices": [
-						{"label": "\"Vim tentar entender o preço que você está pagando pelo Véu.\"", "aff": 9, "riv": -5, "mood": "surprised", "reply": "\"Curioso... poucos perguntam o preço antes de exigir o milagre.\""},
-						{"label": "\"Use qualquer magia proibida que quiser, contanto que mate os monstros.\"", "aff": 2, "riv": 10, "mood": "determined", "reply": "\"Ora, ora... talvez você tenha mais escuridão aí dentro do que admite.\""},
-						{"label": "\"Mantenha sua heresia sob controle ou vai apodrecer na cela.\"", "aff": -4, "riv": 14, "mood": "angry", "reply": "Ela ri baixo. \"Tente trancar o Véu, Vigia. Vai descobrir quem manda na jaula.\""}
-					]
-				}
-			if affection >= 50:
-				return {
-					"mood": "sad",
-					"prompt": "Entre velas pálidas, Sera fecha o grimório assim que escuta seus passos.\n\n\"Se eu perder minha última memória no fundo da Espiral... você se lembraria de quem eu fui antes do Véu?\"",
-					"choices": [
-						{"label": "\"Eu guardarei cada pedaço da sua história comigo, Sera. Prometo.\"", "aff": 14, "riv": 0, "mood": "happy", "reply": "Sera segura sua mão com dedos frios e sinceros. \"Então mesmo a escuridão eterna vale o risco.\""},
-						{"label": "\"Não vamos deixar chegar a esse ponto. Voltaremos inteiros.\"", "aff": 10, "riv": 0, "mood": "happy", "reply": "Ela sorri com doçura melancólica. \"Você é teimoso demais para um mundo morto.\""},
-						{"label": "\"Memórias são peso morto na batalha. Foque no poder.\"", "aff": -2, "riv": 12, "mood": "sad", "reply": "\"Frio como sempre... não sei por que esperei outra resposta.\""}
-					]
-				}
-			return {
-				"mood": "neutral",
-				"prompt": "Sera traça runas violetas no ar úmido da Cidade-Farol.\n\n\"A chama de Kurogane mal ilumina três ruas. Não acha fascinante o quanto a humanidade se agarra a uma faísca?\"",
-				"choices": [
-					{"label": "\"É essa faísca que ainda nos torna humanos, Sera.\"", "aff": 10, "riv": 0, "mood": "happy", "reply": "\"Poético... e perigoso. Mas confesso que gosto de ouvir você falar assim.\""},
-					{"label": "\"Ensine-me sobre essas runas. Quero entender o Véu.\"", "aff": 8, "riv": 2, "mood": "determined", "reply": "\"Cuidado com o que deseja aprender. O Véu sempre olha de volta.\""},
-					{"label": "\"Pare de perder tempo com filosofia e prepare o baralho.\"", "aff": -2, "riv": 11, "mood": "angry", "reply": "Os olhos dela cintilam com irritação contida. \"Como desejar, mestre.\""}
-				]
-			}
-
-		"rinne":
-			if hostile:
-				return {
-					"mood": "angry",
-					"prompt": "Rinne ajusta a fita escarlate no pulso, mantendo postura rígida de guarda.\n\n\"Se veio me mandar ignorar o colapso do esquadrão outra vez, economize fôlego.\"",
-					"choices": [
-						{"label": "\"Você estava certa da última vez. Quero ouvir sua estratégia hoje.\"", "aff": 10, "riv": -6, "mood": "happy", "reply": "Ela relaxa os ombros um pouco. \"Obrigada. Precisamos proteger as mentes antes que quebrem.\""},
-						{"label": "\"Seu dever é obedecer à âncora, não questionar minhas escolhas.\"", "aff": -4, "riv": 14, "mood": "angry", "reply": "\"Eu protejo os vivos, Vigia. Não as suas ambições.\""},
-						{"label": "\"Então prove que sua proteção basta quando o Arauto surgir.\"", "aff": 2, "riv": 10, "mood": "determined", "reply": "\"Não vou recuar um passo. Pode apostar nisso.\""}
-					]
-				}
-			if affection >= 50:
-				return {
-					"mood": "happy",
-					"prompt": "No alto da muralha, Rinne divide um pouco de chá quente enquanto o vento sopra sobre o mar.\n\n\"Quando olho para você ancorando o grupo... sinto que ainda há algo além da sobrevivência esperando por nós.\"",
-					"choices": [
-						{"label": "\"Quando fecharmos a Espiral, quero ver um amanhecer real ao seu lado.\"", "aff": 15, "riv": 0, "mood": "surprised", "reply": "O rosto dela cora sob a luz do farol. \"Vou segurar o escudo firme até esse dia chegar.\""},
-						{"label": "\"Você é o coração de Kurogane, Rinne. Obrigado por não desistir.\"", "aff": 10, "riv": 0, "mood": "happy", "reply": "\"E você é quem nos impede de afundar. Seguimos juntos.\""},
-						{"label": "\"Não faça promessas num lugar condenado.\"", "aff": -2, "riv": 10, "mood": "sad", "reply": "Ela abaixa a xícara devagar. \"Entendi. Perdão pela fraqueza.\""}
-					]
-				}
-			return {
-				"mood": "neutral",
-				"prompt": "Rinne patrulha a praça com armadura limpa apesar da fuligem constante.\n\n\"O turno da noite foi calmo, mas o eco da Fenda está mais alto. Como está sua mente antes da próxima partida?\"",
-				"choices": [
-					{"label": "\"Mais tranquilo sabendo que você cobre nossa retaguarda.\"", "aff": 10, "riv": 0, "mood": "happy", "reply": "Um sorriso breve ilumina seu rosto. \"Nunca vou deixar o escuro tocar quem eu jurei proteger.\""},
-					{"label": "\"Precisamos treinar mais defesa e controle de estresse.\"", "aff": 7, "riv": 2, "mood": "determined", "reply": "\"Concordo. Uma mente firme vale tanto quanto uma espada afiada.\""},
-					{"label": "\"Esqueça minha mente. Só foque em bloquear os golpes.\"", "aff": -3, "riv": 11, "mood": "sad", "reply": "\"...Certo. Serei apenas o seu escudo, então.\""}
-				]
-			}
-
-		"vex":
-			if hostile:
-				return {
-					"mood": "angry",
-					"prompt": "Vex aparece sentada no telhado baixo e salta bem na sua frente com um sorriso afiado.\n\n\"E aí, chefia tirana~ Veio cortar minhas asas ou fazer mais uma aposta suja?\"",
-					"choices": [
-						{"label": "\"Vim propor uma trégua justa. Quero você do meu lado de verdade.\"", "aff": 9, "riv": -6, "mood": "surprised", "reply": "Ela inclina a cabeça, surpresa. \"Ooh~ agora sim ficou interessante! Vou pensar no caso.\""},
-						{"label": "\"Aposte sua vida se quiser, contanto que derrube os alvos.\"", "aff": 2, "riv": 10, "mood": "determined", "reply": "\"Hehe! Agora você fala minha língua, Vigia sombrio!\""},
-						{"label": "\"Se trair a formação lá dentro, eu te deixo na Espiral.\"", "aff": -4, "riv": 14, "mood": "angry", "reply": "O sorriso dela não vacila nem um milímetro. \"Tenta a sorte, querido~\""}
-					]
-				}
-			if affection >= 50:
-				return {
-					"mood": "neutral",
-					"prompt": "Vex encosta as costas na sua silenciosamente no beco iluminado por lanternas, sem a máscara de piadas por um instante.\n\n\"Sabe... você é a única pessoa em Kurogane que não olha pra mim como se eu fosse quebrar ou trair alguém.\"",
-					"choices": [
-						{"label": "\"Porque eu sei que seu sorriso é armadura, Vex. Aqui você pode baixar a guarda.\"", "aff": 15, "riv": 0, "mood": "surprised", "reply": "Ela segura sua manga com força inesperada e sorri baixinho. \"Traidor... fez meu coração bater rápido.\""},
-						{"label": "\"Somos dois sobreviventes no mesmo barco afundando. Eu confio em você.\"", "aff": 10, "riv": 0, "mood": "happy", "reply": "\"Então vamos roubar o melhor final possível desse fim de mundo!\""},
-						{"label": "\"Não fique mole agora. Prefiro você imprevisível.\"", "aff": 0, "riv": 10, "mood": "sad", "reply": "Ela dá uma risadinha seca e recua para as sombras. \"Como quiser, chefe~\""}
-					]
-				}
-			return {
-				"mood": "neutral",
-				"prompt": "Vex gira uma adaga roxa entre os nós dos dedos ao pé da torre do farol.\n\n\"Entediado na cidade, Vigia? Posso te ensinar três truques ilegais antes de descermos pro pesadelo!\"",
-				"choices": [
-					{"label": "\"Me mostra, mas sem veneno na minha xícara dessa vez.\"", "aff": 10, "riv": 0, "mood": "happy", "reply": "\"Haha! Prometo nada, mas você tem ótimo humor pro fim do mundo!\""},
-					{"label": "\"Se os truques ajudarem contra os Elites, eu aceito.\"", "aff": 7, "riv": 3, "mood": "determined", "reply": "\"Prático e direto. Gosto de parceiros assim!\""},
-					{"label": "\"Guarde essas brincadeiras infantis. Foco na missão.\"", "aff": -2, "riv": 11, "mood": "angry", "reply": "Ela faz uma careta teatral. \"Credo, tão sério quanto o Kaelen.\""}
-				]
-			}
-	return {}
+	return CompanionLines.scene_for(char_id, affection, rivalry, cycle)
 
 
 func get_gift_reaction(char_id: String, gift_id: String) -> Dictionary:
@@ -741,52 +618,5 @@ func _gift_effect(char_id: String, gift_id: String) -> Dictionary:
 	}
 
 
-func get_date_scene_for(char_id: String, affection: int, _rivalry: int) -> Dictionary:
-	var intimate := affection >= 45
-	match char_id:
-		"kaelen":
-			return {
-				"title": "Encontro Noturno — Terraço do Farol com Kaelen",
-				"mood": "happy" if intimate else "neutral",
-				"prompt": ("Kaelen divide uma garrafa escura com você no ponto mais alto da muralha, longe das patrulhas. O vento move seu cachecol carmesim.\n\n\"Aqui em cima quase dá para esquecer a Espiral... Se sobrevivermos ao próximo eclipse, Vigia, não quero mais lutar apenas por dever. Quero ficar por você.\"" if intimate else "Na mesa reservada da Taverna das Cinzas, Kaelen deixa a espada encostada e observa a vela entre vocês.\n\n\"Faz anos que não sento para beber sem esperar uma emboscada. Por que me chamou esta noite, Vigia?\""),
-				"choices": [
-					{"label": "Segurar a mão dele: \"Porque ao seu lado até esta cidade condenada parece um lar.\"", "aff": 20, "riv": -4, "mood": "happy", "reply": "Kaelen entrelaça os dedos nos seus com firmeza silenciosa. Sua lâmina brilhará por você na próxima incursão."},
-					{"label": "Brindar juntos: \"Para lembrarmos pelo que vale a pena voltar vivos amanhã.\"", "aff": 15, "riv": 0, "mood": "happy", "reply": "Um raro sorriso sincero surge no rosto de Kaelen. \"À nossa vigília, então.\""},
-					{"label": "Provocar o orgulho dele: \"Quero saber até onde sua fúria chega quando luta só por mim.\"", "aff": 4, "riv": 16, "mood": "determined", "reply": "Os olhos prateados dele faiscam. \"Você verá na próxima fenda, Vigia.\""}
-				]
-			}
-		"sera":
-			return {
-				"title": "Encontro Noturno — Jardim do Véu com Sera",
-				"mood": "happy" if intimate else "neutral",
-				"prompt": ("Sob flores noturnas luminescentes, Sera retira o véu negro, deixando os cabelos prateados tocarem seus ombros.\n\n\"Nenhum ritual nos meus grimórios explica o que sinto quando você ancora minha alma. Fique perto de mim esta noite... antes que a névoa reclame o resto.\"" if intimate else "Em um canto à meia-luz da Taverna das Cinzas, Sera serve duas taças carmesins.\n\n\"Um convite particular do nosso Vigia? Cuidado... as pessoas vão achar que você se rendeu à bruxa da cidade.\""),
-				"choices": [
-					{"label": "Aproximar-se sem medo: \"Se for feitiço seu, Sera, não quero ser curado.\"", "aff": 20, "riv": -4, "mood": "surprised", "reply": "Sera cora levemente e apoia a testa no seu ombro. \"Então nosso pacto está selado.\""},
-					{"label": "Conversar até a madrugada sobre o mundo antes da Maré Zero.", "aff": 15, "riv": 0, "mood": "happy", "reply": "Os olhos carmesins de Sera suavizam com memórias quentes há muito esquecidas."},
-					{"label": "Desafiar o Véu: \"Mostre seu poder proibido sem reservas na próxima descida.\"", "aff": 4, "riv": 16, "mood": "determined", "reply": "Sera ergue a taça com um sorriso perigoso. \"Prepare-se para segurar minha âncora.\""}
-				]
-			}
-		"rinne":
-			return {
-				"title": "Encontro Noturno — Mirante das Cinzas com Rinne",
-				"mood": "happy" if intimate else "surprised",
-				"prompt": ("Rinne caminha ao seu lado pelo cais iluminado pelas lanternas, sem a armadura pesada de guarda.\n\n\"Sempre achei que meu único papel fosse ser o escudo de Kurogane... mas quando estou com você, quero viver como alguém que pode amar de verdade.\"" if intimate else "Na Taverna das Cinzas, Rinne aquece as mãos numa caneca fumegante, visivelmente sem jeito fora de serviço.\n\n\"Eu... não costumo sair de folga. Mas fiquei muito feliz quando você me convidou, Vigia.\""),
-				"choices": [
-					{"label": "Tocar a fita escarlate com carinho: \"Prometo proteger o seu coração assim como você protege a todos.\"", "aff": 20, "riv": -4, "mood": "happy", "reply": "Rinne sorri emocionada e segura sua mão junto ao peito. Seu escudo será inabalável amanhã."},
-					{"label": "Agradecer por toda noite em que ela manteve a cidade de pé.", "aff": 15, "riv": 0, "mood": "happy", "reply": "\"Enquanto você estiver comigo, nunca vou fraquejar.\""},
-					{"label": "Exigir perfeição: \"Não baixe a guarda nem aqui. O Abismo nos espera.\"", "aff": -2, "riv": 16, "mood": "determined", "reply": "O sorriso dela desaparece, dando lugar a uma determinação fria e implacável."}
-				]
-			}
-
-		"vex":
-			return {
-				"title": "Encontro Noturno — Telhados de Kurogane com Vex",
-				"mood": "happy" if intimate else "determined",
-				"prompt": ("Sentada na beira do telhado sob o farol azul, Vex deixa as adagas de lado e encosta a cabeça no seu ombro.\n\n\"Sem apostas hoje, Vigia... Só fica aqui comigo mais um pouquinho. Você é o único prêmio que eu realmente tenho medo de perder.\"" if intimate else "Vex reserva a mesa mais escura da Taverna das Cinzas com um sorriso travesso.\n\n\"Olha só~ O Vigia me chamando pra sair! Veio tentar decifrar meus segredos ou perdeu uma aposta?\""),
-				"choices": [
-					{"label": "Sorrir de volta: \"Vim porque não existe ninguém em Kurogane que me fascine mais que você.\"", "aff": 20, "riv": -4, "mood": "surprised", "reply": "Pela primeira vez Vex fica sem resposta, o rosto corado sob a luz neon-violeta. \"...Golpe baixo, Vigia~\""},
-					{"label": "Dividir doces amargos e rir das histórias absurdas da cidade.", "aff": 15, "riv": 0, "mood": "happy", "reply": "A risada genuína de Vex afasta o peso sombrio da noite."},
-					{"label": "Propor uma aposta letal para a próxima incursão na Espiral.", "aff": 5, "riv": 16, "mood": "determined", "reply": "\"Hehe! Fechado! Vou fatiar tudo que aparecer pela frente!\""}
-				]
-			}
-	return {}
+func get_date_scene_for(char_id: String, affection: int, rivalry: int) -> Dictionary:
+	return CompanionLines.scene_for(char_id, affection, rivalry, 0, true)
